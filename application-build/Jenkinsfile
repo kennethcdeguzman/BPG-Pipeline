@@ -1,0 +1,201 @@
+#!/usr/bin/env groovy
+import java.time.Instant
+//import groovy.json.JsonSlurper
+
+pipeline {
+    agent any
+
+    environment {
+        BPG_AWS_REGION = "us-west-2"
+        CWT_GIT_URL = "https://github.com/cwt-dev/"
+        GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c"
+        FIND_FILE = "settings.gradle"
+        NON_PROD_ECR_URL = "379831576876.dkr.ecr.us-west-2.amazonaws.com"
+        PROD_ECR_URL = "704608996963.dkr.ecr.us-west-2.amazonaws.com"
+        //input_tag_version
+    }
+
+    parameters {
+        string(name: 'Application_Name', defaultValue: 'bpg-csp-amadeus-adapter', description: 'Change this to project name')
+        string(name: 'Source_Branch', defaultValue: 'convert2gradle', description: 'Branch Name that need to be built')
+        choice(name: 'Action_to_be_done', choices: ['None', 'Build_and_deploy_to_dev', 'deploy to test', 'deploy to staging', 'deploy to Prod'], description: 'Choos the action')
+        string(name: 'tag_to_deploy_by_user', defaultValue: 'none', description: 'this is the value of image tag from ECR')
+    }
+
+    stages {
+        stage('Build and deploy to dev') {
+            agent any
+            when {
+                expression {
+                    "${Action_to_be_done}" == "Build_and_deploy_to_dev"
+                }
+            }
+            steps {    
+                git(
+                    branch: "${Source_Branch}",
+                    credentialsId: "${GIT_CREDENTIALSID}",
+                    url: "${CWT_GIT_URL}${Application_Name}.git"
+                )
+                script {
+                    env.gradle_file_path = sh(returnStdout: true, script: "find . -name ${FIND_FILE}").trim()
+                    script {
+                        if ("${gradle_file_path}" == "./settings.gradle") {
+                            env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f1").trim()
+                        }
+                        else
+                            env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f2").trim()
+                    }
+                }
+                dir("${gradle_build_file_dir}") {
+                    script {
+                        def current_working_dir = pwd()
+                    }
+                    sh "cp -r ~jenkins/userContent/* ."
+                    sh "chmod +x gradlew"
+                    sh "./gradlew clean build --rerun-tasks --refresh-dependencies"
+                }
+                script {
+                    dir("${gradle_build_file_dir}") {
+                        //sh (script: './build_files/gradlew test', returnStatus: true)
+                        //step([$class: 'JUnitResultArchiver', testResults: '**/TEST-*.xml'])
+                        sh "ls -ltra"
+                    }
+                }
+                script {
+                    dir("${gradle_build_file_dir}") {
+                        def app_details = sh (returnStdout: true, script: "python ./Application_Name_Version.py").split()
+                        def app_name = "${app_details[0]}"
+                        def app_version = "${app_details[1]}"
+                        echo "---------------------------------"
+                        echo "    Building Docker Container    "
+                        echo "---------------------------------"
+                        def epoch = sh(returnStdout: true, script: "date +'%s'").trim()
+                        sh "docker build --build-arg App_Name=${app_name} --build-arg App_Version=${app_version} --tag=${app_name}:${epoch} ${WORKSPACE}"
+                        sh "docker tag ${app_name}:${epoch} ${NON_PROD_ECR_URL}/${Application_Name}:${app_version}-${Source_Branch}-${epoch}"
+                        sh "docker tag ${app_name}:${epoch} ${NON_PROD_ECR_URL}/${Application_Name}:${app_version}-readyForTest"
+                        sh "docker push ${NON_PROD_ECR_URL}/${Application_Name}:${app_version}-${Source_Branch}-${epoch}"
+                        sh "docker push ${NON_PROD_ECR_URL}/${Application_Name}:${app_version}-readyForTest"
+                        input_tag_version = "${app_version}-${Source_Branch}-${epoch}"
+                        deployDockerContainer('dev', input_tag_version, env.NON_PROD_ECR_URL, Application_Name, env.BPG_AWS_REGION)
+                    }
+                }
+            }
+        }
+        stage('deploy to test') {
+            when {
+                expression {
+                    "${Action_to_be_done}" == "deploy to test"
+                }
+            }
+            steps {
+                deployDockerContainer('test', tag_to_deploy_by_user, env.NON_PROD_ECR_URL, Application_Name, env.BPG_AWS_REGION)
+            }
+        }
+        stage('deploy to staging') {
+            when {
+                expression {
+                    "${Action_to_be_done}" == "deploy to staging"
+                }
+            }
+            steps {
+                deployDockerContainer('prod', tag_to_deploy_by_user, env.NON_PROD_ECR_URL, Application_Name, env.BPG_AWS_REGION)
+            }
+        }
+       stage('deploy to Prod') {
+            when {
+                expression {
+                    "${Action_to_be_done}" == "deploy to Prod"
+                }
+            }
+            steps {
+                assumeRole()
+                deployDockerContainer(prod, tag_to_deploy_by_user, env.PROD_ECR_URL, Application_Name, env.BPG_AWS_REGION)
+                cleanupCredentials()
+            }
+        }
+    }
+    post {
+        always {
+//            junit '**/*.xml'
+//        }
+//        {
+            echo 'Wipe the workspace!'
+//            deleting_extra_workspace ()
+//            cleanupCredentials()
+//            cleanWs()
+        }
+        success {
+            echo 'success!'
+        }
+        failure {
+            echo 'failure!'
+        }
+    }
+}
+
+def assumeRole(environment, sessionName, awsProdRole) {
+    script {
+        echo "Assuming role, switching to env: " + environment
+        def PROD_ROLE = sh(returnStdout: true, script: "aws sts assume-role --role-arn $awsProdRole --role-session-name $sessionName").trim()
+        def PROD_ROLE_JSON = readJSON text: "$PROD_ROLE"
+        env.AWS_SECRET_ACCESS_KEY = PROD_ROLE_JSON.Credentials.SecretAccessKey
+        env.AWS_ACCESS_KEY_ID = PROD_ROLE_JSON.Credentials.AccessKeyId
+        env.AWS_SESSION_TOKEN = PROD_ROLE_JSON.Credentials.SessionToken
+        sh """
+            export AWS_SECRET_ACCESS_KEY=${env.AWS_SECRET_ACCESS_KEY}
+            export AWS_ACCESS_KEY_ID=${env.AWS_ACCESS_KEY_ID}
+            export AWS_SESSION_TOKEN=${env.AWS_SESSION_TOKEN}
+        """
+    }
+}
+
+def cleanupCredentials() {
+    sh """
+        echo 'Closing the session and clearing the creds'
+        unset AWS_SECRET_ACCESS_KEY
+        unset AWS_ACCESS_KEY_ID
+        unset AWS_SESSION_TOKEN
+    """
+}
+
+def deployDockerContainer(deployEnvironment, buildTagToDeploy, bpgECRUrl, appName, bpgAWSRegion) {
+  dir('./') {
+    echo 'Deploying to ' + deployEnvironment
+    echo 'appName ' + appName
+    echo 'ecr ' + bpgECRUrl
+    echo 'region ' + bpgAWSRegion
+    echo 'buildTagToDeploy ' + buildTagToDeploy
+    sh 'cat docker_compose.yml | sed "s/\\$environment/'+deployEnvironment+'/g;s/\\$Application_Name/'+appName+'/g;s/\\$ecr_url/'+bpgECRUrl+'/g;s/\\$input_tag_version/'+buildTagToDeploy+'/g;s/\\$bpg_aws_region/'+bpgAWSRegion+'/g" > '+appName+'.yml'
+    sh 'cat '+appName+'.yml'
+    timeout(time: 3, unit: 'MINUTES') {
+      waitUntil {
+        script {
+            def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster '$deployEnvironment-$appName' --region $bpgAWSRegion").trim()
+            def describeClustersJSON = readJSON text: "$describeClustersRS"
+            def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
+            env.ECS_CONTAINER_INSTANCES_COUNT = registeredContainerCount
+            println("Current container count is " + registeredContainerCount)
+            return (registeredContainerCount > 0)
+        }
+      }
+
+      script {
+        def describeTg = sh(returnStdout: true, script: "aws elbv2 describe-target-groups --region $bpgAWSRegion --names '$deployEnvironment-$appName-tg'").trim()
+        def describeTgJSON = readJSON text: "$describeTg"
+        def tgArn = describeTgJSON.TargetGroups[0].TargetGroupArn
+        env.TARGET_GROUP_ARN = tgArn
+        println("Target Group ARN = " + tgArn)
+      }
+    }
+ 
+    sh '/usr/local/bin/ecs-cli compose --ecs-params ecs-params.yml --file '+appName+'.yml --region '+bpg_aws_region+' --cluster '+deployEnvironment+'-'+appName+' --project-name \
+          '+Application_Name+' service up --deployment-max-percent 100 --deployment-min-healthy-percent 0 --target-group-arn ${TARGET_GROUP_ARN} --container-name '+appName+' --container-port 8080 \
+          --health-check-grace-period 120 --force-deployment --create-log-groups --timeout 10'
+
+    // if (params.DESIRED_NO_OF_TASKS!='' && params.DESIRED_NO_OF_TASKS!='0') {
+    sh '/usr/local/bin/ecs-cli compose --file '+appName+'.yml --region '+bpg_aws_region+' --cluster '+deployEnvironment+'-'+appName+' --project-name '+Application_Name+' service scale '+ECS_CONTAINER_INSTANCES_COUNT+' --timeout 10'
+    // }
+
+    sh '/usr/local/bin/ecs-cli ps --region '+bpg_aws_region+' --cluster '+deployEnvironment+'-'+appName+''
+  }
+}
