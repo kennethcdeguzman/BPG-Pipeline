@@ -1,0 +1,14 @@
+repositories {
+    jcenter()
+    mavenCentral()
+    maven {
+        url "https://ci1.carlsonwagonlit.com/nexus/content/repositories/Insight_Snapshot"
+    }
+    maven {
+        url "https://ci1.carlsonwagonlit.com/nexus/content/repositories/CBR_Snapshot"
+    }
+    maven {
+        url 'http://ci1.carlsonwagonlit.com/nexus/content/repositories/CBR_Releases'
+    }
+}
+
