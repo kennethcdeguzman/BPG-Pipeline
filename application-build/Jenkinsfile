@@ -210,9 +210,7 @@ def deployDockerContainer(currEnv) {
                      def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
                      containerCount = registeredContainerCount
                      println("Current container count is " + containerCount)
-                     if (containerCount < 1) {
-                        error("Build failed because there's no container instance to deploy to")
-                     }
+                     return (registeredContainerCount > 0)
                 }
             }
             script {
