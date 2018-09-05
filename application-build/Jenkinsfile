@@ -225,10 +225,11 @@ def deployDockerContainer(currEnv) {
         }
     }
 
-    sh '/usr/local/bin/ecs-cli compose --ecs-params ecs-params.yml --file ${TEMP_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} service up --target-group-arn ${TARGET_GROUP_ARN} --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+    sh '/usr/local/bin/ecs-cli compose --ecs-params ecs-params.yml --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} \
+        service up --target-group-arn ${TARGET_GROUP_ARN} --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
 
     if (SCALE_SIZE != '0') {
-        sh '/usr/local/bin/ecs-cli compose --file ${TEMP_FILE} --region ${BPG_AWS_REGION} --cluster ${CLUSTER_NAME} service scale ${SCALE_SIZE}'
+        sh '/usr/local/bin/ecs-cli compose --file ${DOCKER_COMPOSE_FILE} --region ${BPG_AWS_REGION} --cluster ${CLUSTER_NAME} service scale ${SCALE_SIZE}'
     }
 }
 
