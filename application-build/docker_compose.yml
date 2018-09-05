@@ -1,0 +1,19 @@
+version: '2'
+services:
+  $APPLICATION_NAME:
+    environment:
+      - ENV=$environment
+    image: $REGISTRY_ID.$ECR_URL/$APPLICATION_NAME:$TAG_VERSION
+    cpu_shares: 512
+    mem_limit: 2048m
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    mem_reservation: 734003200
+
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /aws/ec2/$environment-$APPLICATION_NAME
+        awslogs-region: $BPG_AWS_REGION
+        awslogs-stream-prefix: $environment-$APPLICATION_NAME
