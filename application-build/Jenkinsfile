@@ -11,7 +11,7 @@ pipeline {
 
         CWT_GIT_URL = "https://github.com/cwt-dev/"
         GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
-        ECR_URL = "dkr.ecr.us-west-2.amazonaws.com/bpg/csp"
+        ECR_URL = "dkr.ecr.us-west-2.amazonaws.com"
         NON_PROD_REGISTRY_ID = '379831576876'
         PROD_REGISTRY_ID = '704608996963'
         SETTINGS_GRADLE = "settings.gradle"
@@ -29,6 +29,7 @@ pipeline {
         string(name: 'TAG_VERSION', defaultValue: '1.0.0-SNAPSHOT', description: 'Docker tag version')
         choice(name: 'DESIRED_NO_OF_TASKS', choices: '1\n2\n3', description: 'Desired number of running tasks to scale with')
         string(name: 'SCALE_SIZE', defaultValue: '0', description: 'AWS Instance scale up number')
+        string(name: 'ECS_CLUSTER_NAME', defaultValue: 'bpg-csp-builder-promoter-publisher', description: 'ECS cluster name in which service must be deployed to')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
@@ -51,22 +52,22 @@ pipeline {
                         url: "${CWT_GIT_URL}${APPLICATION_NAME}.git"
                 )
                 script {
-                // TODO: Need better approach get the parent workspace path
-                env.current_workspace = pwd()
-                env.root_workspace = current_workspace.replaceAll("@2", "")
+                    // TODO: Need better approach get the parent workspace path
+                    env.current_workspace = pwd()
+                    env.root_workspace = current_workspace.replaceAll("@2", "")
 
-                env.gradle_file_path = sh(returnStdout: true, script: "find . -name ${SETTINGS_GRADLE}").trim()
+                    env.gradle_file_path = sh(returnStdout: true, script: "find . -name ${SETTINGS_GRADLE}").trim()
                     script {
-                    if ("${gradle_file_path}" == "./settings.gradle") {
-                        env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f1").trim()
+                        if ("${gradle_file_path}" == "./settings.gradle") {
+                            env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f1").trim()
+                        }
+                        else
+                            env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f2").trim()
                     }
-                    else
-                        env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f2").trim()
-                }
-                // To overcome "unable to prepare context: the Dockerfile must be within the build context".
-                // Copy generalized Dockerfile inside the application
-                sh 'cat ${root_workspace}/application-build/Dockerfile | sed "s|\\$App_Name|'+APPLICATION_NAME+'|g;s|\\$App_Version|'+TAG_VERSION+'|g;" > ${gradle_build_file_dir}/Dockerfile'
-                sh 'cat ${gradle_build_file_dir}/Dockerfile'
+                    // To overcome "unable to prepare context: the Dockerfile must be within the build context".
+                    // Copy generalized Dockerfile inside the application
+                    sh 'cat ${root_workspace}/application-build/Dockerfile | sed "s|\\$App_Name|'+APPLICATION_NAME+'|g;s|\\$App_Version|'+TAG_VERSION+'|g;" > ${gradle_build_file_dir}/Dockerfile'
+                    sh 'cat ${gradle_build_file_dir}/Dockerfile'
                 }
                 dir("${gradle_build_file_dir}") {
                     echo "Building..."
@@ -75,11 +76,7 @@ pipeline {
                 }
                 buildDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${gradle_build_file_dir}")
                 shipDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${NON_PROD_REGISTRY_ID}", "${ECR_URL}", "${AWS_REGION}")
-            }
-        }
-        stage('Ship: NON-PROD Docker Image') {
-            steps {
-                echo 'Pushing docker image to NON-PROD ECR...'
+
             }
         }
 
@@ -182,17 +179,14 @@ def deployDockerContainer(currEnv) {
     echo 'Deploying to ' + currEnv
 
     script {
-        // Standardize the AWS resource name based on ENV 
-        if (currEnv != 'prod') {
-           env.CLUSTER_NAME = currEnv + "-" + APPLICATION_NAME      
-           env.DOCKER_COMPOSE_FILE = currEnv + "-" + APPLICATION_NAME + ".yml"
-           env.AWS_LOG_GROUP = currEnv + "-" + APPLICATION_NAME
-        } else {
-           env.CLUSTER_NAME = APPLICATION_NAME
-           env.DOCKER_COMPOSE_FILE = APPLICATION_NAME + ".yml"
-           env.AWS_LOG_GROUP = APPLICATION_NAME
-        }
-        echo "CLUSTER_NAME: " + CLUSTER_NAME + ", AWS_LOG_GROUP: " + AWS_LOG_GROUP +" ,  DOCKER_COMPOSE_FILE: " + DOCKER_COMPOSE_FILE 
+        // Standardize the AWS resource name based on ENV
+        def envString = currEnv == 'prod' ? "" : "${currEnv}-"
+
+        env.CLUSTER_NAME = envString + params.ECS_CLUSTER_NAME
+        env.DOCKER_COMPOSE_FILE = envString + APPLICATION_NAME + ".yml"
+        env.AWS_LOG_GROUP = envString + APPLICATION_NAME
+
+        echo "CLUSTER_NAME: " + CLUSTER_NAME + ", AWS_LOG_GROUP: " + AWS_LOG_GROUP +" ,  DOCKER_COMPOSE_FILE: " + DOCKER_COMPOSE_FILE
     }
     sh 'cp application-build/ecs-params.yml ./'
     sh 'cat  application-build/docker_compose.yml | sed "s|\\$environment|'+currEnv+'|g;s|\\$APPLICATION_NAME|'+APPLICATION_NAME+'|g;s|\\$REGISTRY_ID|'+REGISTRY_ID+'|g;s|\\$ECR_URL|'+ECR_URL+'|g;s|\\$TAG_VERSION|'+TAG_VERSION+'|g;s|\\$AWS_REGION|'+AWS_REGION+'|g;s|\\$AWS_LOG_GROUP|'+AWS_LOG_GROUP+'|g" > ${DOCKER_COMPOSE_FILE}'
@@ -210,7 +204,7 @@ def deployDockerContainer(currEnv) {
         }
     }
     sh '/usr/local/bin/ecs-cli compose --ecs-params ecs-params.yml --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} service up --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
-    
+
 
     if (SCALE_SIZE != '0') {
         sh '/usr/local/bin/ecs-cli compose --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} service scale ${SCALE_SIZE}'
@@ -236,12 +230,12 @@ def initARCredentials() {
 
 def buildDocker(applicationName, tagVersion, gradleBuildFileDir) {
     echo 'Preparing docker container...'
-    sh 'docker build --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' -t bpg/csp/' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
+    sh 'docker build --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' -t ' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
 }
 
 def shipDocker(appName, tagVersion, registryId, ecrURL, region) {
     echo 'Pushing docker container to ECR...'
-    sh 'docker tag bpg/csp/' + appName + ':' + tagVersion + ' ' + registryId + '.' + ecrURL + '/' + appName + ':' + tagVersion
+    sh 'docker tag ' + appName + ':' + tagVersion + ' ' + registryId + '.' + ecrURL + '/' + appName + ':' + tagVersion
     sh 'eval $(aws ecr get-login --no-include-email --region ' + region + ' | sed \'s|https://||\')'
     sh 'docker push ' + registryId + '.' + ecrURL + '/' + appName + ':' + tagVersion
 }
