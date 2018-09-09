@@ -27,7 +27,6 @@ pipeline {
         string(name: 'APPLICATION_NAME', defaultValue: 'bpg-csp-data-access-service', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'SOURCE_BRANCH', defaultValue: 'master', description: 'Application name branch to build')
         string(name: 'TAG_VERSION', defaultValue: '1.0.0-SNAPSHOT', description: 'Docker tag version')
-        string(name: 'BUILD_DIR', defaultValue: 'build/libs', description: 'Application build directory')
         string(name: 'CLUSTER_NAME', defaultValue: 'bpg-csp-data-access-service', description: 'AWS Cluster name')
         string(name: 'SSL_PORT', defaultValue: '8443', description: 'Application SSL server port')
         string(name: 'ELB_TARGET_GROUP_NAME', defaultValue: 'data-access-service-tg', description: 'AWS Application Loadbalancer Target Group Name')
@@ -70,7 +69,7 @@ pipeline {
                     }
                     // To overcome "unable to prepare context:" the Dockerfile should be within the build context.
                     // Copy generalized Dockerfile inside the application
-                    sh 'cat ${root_workspace}/application-build/Dockerfile | sed "s|\\$App_Name|'+APPLICATION_NAME+'|g;s|\\$App_Version|'+TAG_VERSION+'|g;s|\\$Build_Dir|'+BUILD_DIR+'|g;  \
+                    sh 'cat ${root_workspace}/application-build/Dockerfile | sed "s|\\$App_Name|'+APPLICATION_NAME+'|g;s|\\$App_Version|'+TAG_VERSION+'|g;  \
                             s|\\$SSL_Port|'+SSL_PORT+'|g;" > ${gradle_build_file_dir}/Dockerfile'
                     sh 'cat ${gradle_build_file_dir}/Dockerfile'
                 }
@@ -79,7 +78,7 @@ pipeline {
                      sh "chmod +x gradlew"
                      sh "./gradlew clean build --rerun-tasks --refresh-dependencies"
                 }
-                buildDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${BUILD_DIR}", "${SSL_PORT}", "${gradle_build_file_dir}")
+                buildDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${SSL_PORT}", "${gradle_build_file_dir}")
                 shipDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${NON_PROD_REGISTRY_ID}", "${ECR_URL}", "${AWS_REGION}")
             }
         }
@@ -257,8 +256,8 @@ def initARCredentials() {
 
 def buildDocker(applicationName, tagVersion, buildDir, SSLPort, gradleBuildFileDir) {
     echo 'Preparing docker container...'
-    sh 'docker build --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' --build-arg Build_Dir=' \
-       + buildDir + ' --build-arg SSL_Port=' + SSLPort +' -t bpg/csp/' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
+    sh 'docker build --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion  \
+       ' --build-arg SSL_Port=' + SSLPort +' -t bpg/csp/' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
 }
 
 def shipDocker(appName, tagVersion, registryId, ecrURL, region) {
