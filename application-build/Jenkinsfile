@@ -253,7 +253,7 @@ def initARCredentials() {
     """
 }
 
-def buildDocker(applicationName, tagVersion, buildDir, SSLPort, gradleBuildFileDir) {
+def buildDocker(applicationName, tagVersion, SSLPort, gradleBuildFileDir) {
     echo 'Preparing docker container...'
     sh 'docker build --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion  \
        ' --build-arg SSL_Port=' + SSLPort +' -t ' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
