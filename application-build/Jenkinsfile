@@ -27,6 +27,7 @@ pipeline {
         string(name: 'APPLICATION_NAME', defaultValue: 'bpg-csp-data-access-service', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'SOURCE_BRANCH', defaultValue: 'master', description: 'Application name branch to build')
         string(name: 'TAG_VERSION', defaultValue: '1.0.0-SNAPSHOT', description: 'Docker tag version')
+        string(name: 'ELB_TARGET_GROUP_NAME', defaultValue: 'data-access-service-tg', description: 'AWS Application Loadbalancer Target Group Name')
         choice(name: 'DESIRED_NO_OF_TASKS', choices: '1\n2\n3', description: 'Desired number of running tasks to scale with')
         string(name: 'SCALE_SIZE', defaultValue: '0', description: 'AWS Instance scale up number')
         string(name: 'ECS_CLUSTER_NAME', defaultValue: 'bpg-csp-builder-promoter-publisher', description: 'ECS cluster name in which service must be deployed to')
@@ -55,14 +56,15 @@ pipeline {
                     // TODO: Need better approach get the parent workspace path
                     env.current_workspace = pwd()
                     env.root_workspace = current_workspace.replaceAll("@2", "")
-
+    
                     env.gradle_file_path = sh(returnStdout: true, script: "find . -name ${SETTINGS_GRADLE}").trim()
                     script {
                         if ("${gradle_file_path}" == "./settings.gradle") {
                             env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f1").trim()
                         }
-                        else
+                        else {
                             env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f2").trim()
+                        }
                     }
                     // To overcome "unable to prepare context: the Dockerfile must be within the build context".
                     // Copy generalized Dockerfile inside the application
@@ -76,7 +78,11 @@ pipeline {
                 }
                 buildDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${gradle_build_file_dir}")
                 shipDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${NON_PROD_REGISTRY_ID}", "${ECR_URL}", "${AWS_REGION}")
-
+            }
+        }
+        stage('Ship: NON-PROD Docker Image') {
+            steps {
+                echo 'Pushing docker image to NON-PROD ECR...'
             }
         }
 
@@ -191,21 +197,32 @@ def deployDockerContainer(currEnv) {
     sh 'cp application-build/ecs-params.yml ./'
     sh 'cat  application-build/docker_compose.yml | sed "s|\\$environment|'+currEnv+'|g;s|\\$APPLICATION_NAME|'+APPLICATION_NAME+'|g;s|\\$REGISTRY_ID|'+REGISTRY_ID+'|g;s|\\$ECR_URL|'+ECR_URL+'|g;s|\\$TAG_VERSION|'+TAG_VERSION+'|g;s|\\$AWS_REGION|'+AWS_REGION+'|g;s|\\$AWS_LOG_GROUP|'+AWS_LOG_GROUP+'|g" > ${DOCKER_COMPOSE_FILE}'
     sh 'cat ${DOCKER_COMPOSE_FILE}'
-
-
-    script {
-        def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster ${CLUSTER_NAME} --region ${AWS_REGION}").trim()
-        def describeClustersJSON = new JsonSlurper().parseText(describeClustersRS)
-        def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
-        containerCount = registeredContainerCount
-        println("Current container count is " + containerCount)
-        if (containerCount < 1) {
-            error("Build failed because there's no container instance to deploy to")
+    
+    timeout(time: 3, unit: 'MINUTES') {
+        script {
+            waitUntil {
+                script {
+                     def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster ${CLUSTER_NAME} --region ${AWS_REGION}").trim()
+                     def describeClustersJSON = new JsonSlurper().parseText(describeClustersRS)
+                     def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
+                     containerCount = registeredContainerCount
+                     println("Current container count is " + containerCount)
+                     return (registeredContainerCount > 0)
+                }
+            }
+            script {
+                def describeTg = sh(returnStdout: true, script: "aws elbv2 describe-target-groups --region ${AWS_REGION} --names ${ELB_TARGET_GROUP_NAME}").trim()
+                def describeTgJSON = new JsonSlurper().parseText(describeTg)
+                def tgArn = describeTgJSON.TargetGroups[0].TargetGroupArn
+                env.TARGET_GROUP_ARN = tgArn
+                println("Target Group ARN = " + tgArn)
+            }
         }
     }
-    sh '/usr/local/bin/ecs-cli compose --ecs-params ecs-params.yml --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} service up --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
-
-
+    sh '/usr/local/bin/ecs-cli compose --ecs-params ecs-params.yml --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} \
+        service up --target-group-arn ${TARGET_GROUP_ARN} --container-name ${APPLICATION_NAME} --container-port 8080 \
+         --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+         
     if (SCALE_SIZE != '0') {
         sh '/usr/local/bin/ecs-cli compose --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} service scale ${SCALE_SIZE}'
     }
