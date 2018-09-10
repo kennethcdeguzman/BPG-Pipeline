@@ -4,13 +4,12 @@ services:
     environment:
       - ENV=$environment
     image: $REGISTRY_ID.$ECR_URL/$APPLICATION_NAME:$TAG_VERSION
-    cpu_shares: 512
-    mem_limit: 2048m
+    cpu_shares: $cpu
+    mem_limit: $mem
     ports:
-      - "8080:8080"
-      - "8443:8443"
-    mem_reservation: 734003200
-
+      - "$port:$port"
+      - "$sslPort:$sslPort"
+    
     logging:
       driver: awslogs
       options:

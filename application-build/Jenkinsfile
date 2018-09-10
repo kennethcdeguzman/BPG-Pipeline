@@ -14,7 +14,6 @@ pipeline {
         ECR_URL = "dkr.ecr.us-west-2.amazonaws.com"
         NON_PROD_REGISTRY_ID = '379831576876'
         PROD_REGISTRY_ID = '704608996963'
-        SETTINGS_GRADLE = "settings.gradle"
         SLEEP_TIME_IN_SECONDS = '5'
         AWS_REGION = 'us-west-2'
     }
@@ -42,53 +41,42 @@ pipeline {
 
     stages {
         stage('DEV:Deploy') {
-            agent any
             when {
                 expression {
                     return params.DEPLOY_TO_DEV
                 }
             }
             steps {
-                git(
-                        branch: "${SOURCE_BRANCH}",
-                        credentialsId: "${GIT_CREDENTIALSID}",
-                        url: "${CWT_GIT_URL}${APPLICATION_NAME}.git"
-                )
                 script {
-                    // TODO: Need better approach get the parent workspace path
-                    env.current_workspace = pwd()
-                    env.root_workspace = current_workspace.replaceAll("@2", "")
-
-                    env.gradle_file_path = sh(returnStdout: true, script: "find . -name ${SETTINGS_GRADLE}").trim()
-                    script {
-                        if ("${gradle_file_path}" == "./settings.gradle") {
-                            env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f1").trim()
-                        }
-                        else {
-                            env.gradle_build_file_dir = sh(returnStdout: true, script: "echo ${gradle_file_path}|cut -d / -f2").trim()
-                        }
-                    }
-                    // To overcome "unable to prepare context:" the Dockerfile should be within the build context.
+                  sh 'mkdir ' + params.APPLICATION_NAME
+                }
+                dir(params.APPLICATION_NAME) {
+                  git(branch: "${SOURCE_BRANCH}",
+                      credentialsId: "${GIT_CREDENTIALSID}",
+                      url: "${CWT_GIT_URL}${APPLICATION_NAME}.git")
+                  script {
+                    def props = initializeApplicationVariables(env.ENV_DEV)
+                    String applicationName = props['awsContainerName'].toString()
+                    String buildDir = props['projectBuildDirectory'].toString()
+                    String tagVersion = props['projectVersion'].toString() + "-${SOURCE_BRANCH}"
+                    echo 'applicationName : '+applicationName
+                    echo 'buildDir : '+buildDir
+                    echo 'tagVersion : '+tagVersion
+                    // To overcome "unable to prepare context: the Dockerfile must be within the build context".
                     // Copy generalized Dockerfile inside the application
-                    sh 'cat ${root_workspace}/application-build/Dockerfile | sed "s|\\$App_Name|'+APPLICATION_NAME+'|g;s|\\$App_Version|'+TAG_VERSION+'|g;  \
-                            s|\\$SSL_Port|'+SSL_PORT+'|g;" > ${gradle_build_file_dir}/Dockerfile'
-                    sh 'cat ${gradle_build_file_dir}/Dockerfile'
+                    sh 'cat '+env.WORKSPACE+'/application-build/Dockerfile | sed "s|\\$App_Name|'+applicationName+'|g;s|\\$App_Version|'+tagVersion+'|g;" > '+buildDir+'/Dockerfile'
+                    sh 'cat '+buildDir+'/Dockerfile'
+                    dir(buildDir) {
+                      echo "Building..."
+                      sh "chmod +x gradlew"
+                      sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion="+tagVersion
+                    }
+                    buildDocker(applicationName, tagVersion, buildDir)
+                    shipDocker(applicationName, tagVersion, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION)
+                  }
                 }
-                dir("${gradle_build_file_dir}") {
-                     echo "Building..."
-                     sh "chmod +x gradlew"
-                     sh "./gradlew clean build --rerun-tasks --refresh-dependencies"
-                }
-                buildDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${SSL_PORT}", "${gradle_build_file_dir}")
-                shipDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${NON_PROD_REGISTRY_ID}", "${ECR_URL}", "${AWS_REGION}")
             }
         }
-        stage('Ship: NON-PROD Docker Image') {
-            steps {
-                echo 'Pushing docker image to NON-PROD ECR...'
-            }
-        }
-
         stage('DEV:Regression') {
             steps {
                 echo 'Running Regression Test'
@@ -146,25 +134,30 @@ pipeline {
                 }
             }
             environment {
-                ENVIRONMENT = 'prod'
+                ENVIRONMENT = env.PROD
                 AWS_PROD_ROLE = credentials('aws-prod-role')
-                REGISTRY_ID = "${PROD_REGISTRY_ID}"
             }
             steps {
                 timeout(time: 1, unit: 'HOURS') {
                     input message: 'Deploy to Prod?'
                 }
-                script {
-                    initARCredentials()
-                    shipDocker("${APPLICATION_NAME}", "${TAG_VERSION}", "${PROD_REGISTRY_ID}", "${ECR_URL}", "${AWS_REGION}")
-                    deployDockerContainer(env.ENVIRONMENT)
+                dir(params.APPLICATION_NAME) {
+                  script {
+                      def props = initializeApplicationVariables(env.ENV_PROD)
+                      def buildDir = props['projectBuildDirectory'].toString()
+                      def tagVersion = props['projectVersion'].toString() + "-${SOURCE_BRANCH}"
+                      def applicationName = props['awsContainerName'].toString()
+                      def clusterName = props['awsClusterName'].toString()
+                      def port = props['awsContainerPort'].toString()
+                      def sslPort = props['awsContainerSSLPort'].toString()
+                      def cpu = props['awsContainerCpuProd'].toString()
+                      def mem = props['awsContainerMemoryProd'].toString()
+                      def targetGroup = props['awsTargetGroupProd'].toString()
+                      initARCredentials()
+                      shipDocker(applicationName, tagVersion, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION)
+                      deployDockerContainer(env.WORKSPACE, env.ENV_PROD, applicationName, clusterName, env.PROD_REGISTRY_ID, env.ECR_URL, tagVersion, env.AWS_REGION, params.SCALE_SIZE, port, sslPort, cpu, mem, targetGroup)
+                  }
                 }
-            }
-        }
-
-        stage('PROD:Sanity') {
-            steps {
-                echo 'Running Sanity Test'
             }
         }
     }
@@ -173,7 +166,7 @@ pipeline {
     post {
         always {
             echo "Wipe the workspace!"
-            //cleanWs()
+            cleanWs()
         }
         success {
             echo "success!"
@@ -184,55 +177,44 @@ pipeline {
     }
 }
 
-def deployDockerContainer(currEnv) {
+def deployDockerContainer(String workspace, String currEnv, String applicationName, String clusterName, String registryId, String ecrURL, String tagVersion, String awsRegion, String scaleSize, String port, String sslPort, String cpu, String mem, String targetGroup) {
     echo 'Deploying to ' + currEnv
-
     script {
+
+        def cluster = ''
+        def dockerComposeFile = ''
+        def awsLogGroup = ''
         // Standardize the AWS resource name based on ENV
-        def envString = currEnv == 'prod' ? "" : "${currEnv}-"
-
-        env.CLUSTER_NAME = envString + params.ECS_CLUSTER_NAME
-        env.DOCKER_COMPOSE_FILE = envString + APPLICATION_NAME + ".yml"
-        env.AWS_LOG_GROUP = envString + APPLICATION_NAME
-
-        echo "CLUSTER_NAME: " + CLUSTER_NAME + ", AWS_LOG_GROUP: " + AWS_LOG_GROUP +" ,  DOCKER_COMPOSE_FILE: " + DOCKER_COMPOSE_FILE
-    }
-    // Copy the SSL certificate  
-    sh 'cp ~jenkins/userContent/.keystore ./'
-    
-    sh 'cp application-build/ecs-params.yml ./'
-    sh 'cat  application-build/docker_compose.yml | sed "s|\\$environment|'+currEnv+'|g;s|\\$APPLICATION_NAME|'+APPLICATION_NAME+'|g;s|\\$REGISTRY_ID|'+REGISTRY_ID+ \
-       '|g;s|\\$ECR_URL|'+ECR_URL+'|g;s|\\$TAG_VERSION|'+TAG_VERSION+'|g;s|\\$AWS_REGION|'+AWS_REGION+'|g;s|\\$AWS_LOG_GROUP|'+AWS_LOG_GROUP+'|g" > ${DOCKER_COMPOSE_FILE}'
-    sh 'cat ${DOCKER_COMPOSE_FILE}'
-
-    timeout(time: 3, unit: 'MINUTES') {
-        script {
-            waitUntil {
-                script {
-                     def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster ${CLUSTER_NAME} --region ${AWS_REGION}").trim()
-                     def describeClustersJSON = new JsonSlurper().parseText(describeClustersRS)
-                     def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
-                     containerCount = registeredContainerCount
-                     println("Current container count is " + containerCount)
-                     return (registeredContainerCount > 0)
-                }
-            }
-            script {
-                def describeTg = sh(returnStdout: true, script: "aws elbv2 describe-target-groups --region ${AWS_REGION} --names ${ELB_TARGET_GROUP_NAME}").trim()
-                def describeTgJSON = new JsonSlurper().parseText(describeTg)
-                def tgArn = describeTgJSON.TargetGroups[0].TargetGroupArn
-                env.TARGET_GROUP_ARN = tgArn
-                println("Target Group ARN = " + tgArn)
-            }
+        if (currEnv != 'prod') {
+           cluster = currEnv + "-" + clusterName
+           dockerComposeFile = currEnv + "-" + applicationName + ".yml"
+           awsLogGroup = currEnv + "-" + applicationName
+        } else {
+           cluster = clusterName
+           dockerComposeFile = applicationName + ".yml"
+           awsLogGroup = applicationName
         }
-    }
+        echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup +" ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
+        sh 'cat ' + workspace + '/application-build/docker_compose.yml | sed "s|\\$environment|'+currEnv+'|g;s|\\$APPLICATION_NAME|'+applicationName+
+          '|g;s|\\$REGISTRY_ID|'+registryId+'|g;s|\\$ECR_URL|'+ecrURL+'|g;s|\\$TAG_VERSION|'+tagVersion+'|g;s|\\$AWS_REGION|'+awsRegion+
+          '|g;s|\\$AWS_LOG_GROUP|'+awsLogGroup+'|g;s|\\$port|'+port+'|g;s|\\$sslPort|'+sslPort+
+          '|g;s|\\$cpu|'+cpu+'|g;s|\\$mem|'+mem+'|g" > '+dockerComposeFile
+        sh 'cat ' + dockerComposeFile
 
-    sh '/usr/local/bin/ecs-cli compose --ecs-params ecs-params.yml --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} \
-        service up --target-group-arn ${TARGET_GROUP_ARN} --container-name ${APPLICATION_NAME} --container-port 8080 \
-         --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
-    
-    if (SCALE_SIZE != '0') {
-        sh '/usr/local/bin/ecs-cli compose --file ${DOCKER_COMPOSE_FILE} --region ${AWS_REGION} --cluster ${CLUSTER_NAME} service scale ${SCALE_SIZE}'
+        def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster " + cluster + " --region " + awsRegion).trim()
+        def describeClustersJSON = readJSON text: describeClustersRS.toString()
+        def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
+        int containerCount = registeredContainerCount as int
+        println("Current container count is " + containerCount)
+        if (containerCount < 1) {
+            error("Build failed because there's no container instance to deploy to")
+        }
+
+        sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --target-group-arn ' + targetGroup + ' --container-name ' + applicationName + ' --container-port ' + port + ' --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+
+        if (scaleSize != '0') {
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service scale ' + scaleSize
+        }
     }
 }
 
@@ -255,8 +237,7 @@ def initARCredentials() {
 
 def buildDocker(applicationName, tagVersion, SSLPort, gradleBuildFileDir) {
     echo 'Preparing docker container...'
-    sh 'docker build --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + \
-       ' --build-arg SSL_Port=' + SSLPort +' -t ' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
+    sh 'docker build --no-cache --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' -t bpg/csp/' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
 }
 
 def shipDocker(appName, tagVersion, registryId, ecrURL, region) {
@@ -269,4 +250,10 @@ def shipDocker(appName, tagVersion, registryId, ecrURL, region) {
 @NonCPS
 def convertResponseToJson(String response) {
     return new JsonSlurper().parseText(response)
+}
+
+def initializeApplicationVariables(String environment) {
+  echo 'Initializing application variables for '+environment+' environment'
+  def props = readProperties file: 'gradle.properties'
+  return props
 }
