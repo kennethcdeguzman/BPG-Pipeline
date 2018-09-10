@@ -62,6 +62,7 @@ pipeline {
                     echo 'applicationName : '+applicationName
                     echo 'buildDir : '+buildDir
                     echo 'tagVersion : '+tagVersion
+                    sh 'cp ~jenkins/userContent/.keystore ' + buildDir + '/'
                     // To overcome "unable to prepare context: the Dockerfile must be within the build context".
                     // Copy generalized Dockerfile inside the application
                     sh 'cat '+env.WORKSPACE+'/application-build/Dockerfile | sed "s|\\$App_Name|'+applicationName+'|g;s|\\$App_Version|'+tagVersion+'|g;" > '+buildDir+'/Dockerfile'
@@ -176,7 +177,9 @@ pipeline {
     }
 }
 
-def deployDockerContainer(String workspace, String currEnv, String applicationName, String clusterName, String registryId, String ecrURL, String tagVersion, String awsRegion, String scaleSize, String port, String sslPort, String cpu, String mem, String targetGroup) {
+def deployDockerContainer(String workspace, String currEnv, String applicationName, String clusterName, String registryId,
+  String ecrURL, String tagVersion, String awsRegion, String scaleSize, String port, String sslPort, String cpu, String mem,
+  String targetGroup) {
     echo 'Deploying to ' + currEnv
     script {
 
@@ -209,7 +212,11 @@ def deployDockerContainer(String workspace, String currEnv, String applicationNa
             error("Build failed because there's no container instance to deploy to")
         }
 
-        sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --target-group-arn ' + targetGroup + ' --container-name ' + applicationName + ' --container-port ' + port + ' --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+        if(targetGroup) {
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --target-group-arn ' + targetGroup + ' --container-name ' + applicationName + ' --container-port ' + port + ' --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+        } else {
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+        }
 
         if (scaleSize != '0') {
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service scale ' + scaleSize
@@ -234,9 +241,9 @@ def initARCredentials() {
     """
 }
 
-def buildDocker(applicationName, tagVersion, SSLPort, gradleBuildFileDir) {
+def buildDocker(String applicationName, String tagVersion, String gradleBuildFileDir) {
     echo 'Preparing docker container...'
-    sh 'docker build --no-cache --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' -t bpg/csp/' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
+    sh 'docker build --no-cache --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' -t ' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
 }
 
 def shipDocker(appName, tagVersion, registryId, ecrURL, region) {
