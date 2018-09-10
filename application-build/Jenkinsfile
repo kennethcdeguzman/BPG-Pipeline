@@ -32,7 +32,7 @@ pipeline {
         string(name: 'ELB_TARGET_GROUP_NAME', defaultValue: 'data-access-service-tg', description: 'AWS Application Loadbalancer Target Group Name')
         choice(name: 'DESIRED_NO_OF_TASKS', choices: '1\n2\n3', description: 'Desired number of running tasks to scale with')
         string(name: 'SCALE_SIZE', defaultValue: '0', description: 'AWS Instance scale up number')
-        
+
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
         booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
@@ -134,7 +134,6 @@ pipeline {
                 }
             }
             environment {
-                ENVIRONMENT = env.PROD
                 AWS_PROD_ROLE = credentials('aws-prod-role')
             }
             steps {
