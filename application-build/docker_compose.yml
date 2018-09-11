@@ -3,13 +3,14 @@ services:
   $APPLICATION_NAME:
     environment:
       - ENV=$environment
+      - PORT=$port
     image: $REGISTRY_ID.$ECR_URL/$APPLICATION_NAME:$TAG_VERSION
     cpu_shares: $cpu
     mem_limit: $mem
     ports:
       - "$port:$port"
       - "$sslPort:$sslPort"
-    
+
     logging:
       driver: awslogs
       options:

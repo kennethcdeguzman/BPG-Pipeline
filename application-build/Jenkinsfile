@@ -59,6 +59,7 @@ pipeline {
                     String applicationName = props['awsContainerName'].toString()
                     String buildDir = props['projectBuildDirectory'].toString()
                     String tagVersion = props['projectVersion'].toString() + "-${SOURCE_BRANCH}"
+                    String port = props['awsContainerPort'].toString()
                     echo 'applicationName : '+applicationName
                     echo 'buildDir : '+buildDir
                     echo 'tagVersion : '+tagVersion

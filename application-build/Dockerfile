@@ -4,7 +4,6 @@ ARG App_Name
 ARG App_Version
 ARG SSL_Port
 
-ENV port "8080"
 ENV LOG_DIR /app/log
 
 COPY .keystore /root/
@@ -15,4 +14,4 @@ WORKDIR /opt/services/lib/
 
 RUN mv $App_Name-$App_Version.jar $App_Name.jar
 
-CMD ["sh", "-c", "/usr/bin/java -jar $App_Name.jar --spring.profiles.active=${ENV} --server.port=${port}"]
+CMD ["sh", "-c", "/usr/bin/java -jar $App_Name.jar --spring.profiles.active=${ENV} --server.port=${PORT}"]
