@@ -25,12 +25,6 @@ pipeline {
     parameters {
         string(name: 'APPLICATION_NAME', defaultValue: 'bpg-csp-data-access-service', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'SOURCE_BRANCH', defaultValue: 'master', description: 'Application name branch to build')
-        string(name: 'TAG_VERSION', defaultValue: '1.0.0-SNAPSHOT', description: 'Docker tag version')
-        string(name: 'SSL_PORT', defaultValue: '8443', description: 'Application SSL server port')
-
-        string(name: 'ECS_CLUSTER_NAME', defaultValue: 'bpg-csp-builder-promoter-publisher', description: 'ECS cluster name in which service must be deployed to')
-        string(name: 'ELB_TARGET_GROUP_NAME', defaultValue: 'data-access-service-tg', description: 'AWS Application Loadbalancer Target Group Name')
-        choice(name: 'DESIRED_NO_OF_TASKS', choices: '1\n2\n3', description: 'Desired number of running tasks to scale with')
         string(name: 'SCALE_SIZE', defaultValue: '0', description: 'AWS Instance scale up number')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
@@ -261,6 +255,8 @@ def convertResponseToJson(String response) {
 
 def initializeApplicationVariables(String environment) {
   echo 'Initializing application variables for '+environment+' environment'
-  def props = readProperties file: 'gradle.properties'
+  def gradle_file_path = sh(returnStdout: true, script: "find . -name 'gradle.properties' | sed 's#^./##'").trim()
+  echo "Gradle file path: " + gradle_file_path
+  def props = readProperties file: "${gradle_file_path}"
   return props
 }
