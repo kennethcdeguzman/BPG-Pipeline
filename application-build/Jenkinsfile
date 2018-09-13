@@ -68,7 +68,7 @@ pipeline {
                       sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion="+tagVersion
                     }
                     buildDocker(applicationName, tagVersion, buildDir)
-                    shipDocker(applicationName, tagVersion, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION)
+                    shipDocker(env.ENV_PROD, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
                   }
                 }
             }
@@ -138,19 +138,9 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                   script {
-                      def props = initializeApplicationVariables(env.ENV_PROD)
-                      def buildDir = props['projectBuildDirectory'].toString()
-                      def tagVersion = props['projectVersion'].toString() + "-${SOURCE_BRANCH}"
-                      def applicationName = props['awsContainerName'].toString()
-                      def clusterName = props['awsClusterName'].toString()
-                      def port = props['awsContainerPort'].toString()
-                      def sslPort = props['awsContainerSSLPort'].toString()
-                      def cpu = props['awsContainerCpuProd'].toString()
-                      def mem = props['awsContainerMemoryProd'].toString()
-                      def targetGroup = props['awsTargetGroupProd'].toString()
                       initARCredentials()
-                      shipDocker(applicationName, tagVersion, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION)
-                      deployDockerContainer(env.WORKSPACE, env.ENV_PROD, applicationName, clusterName, env.PROD_REGISTRY_ID, env.ECR_URL, tagVersion, env.AWS_REGION, params.SCALE_SIZE, port, sslPort, cpu, mem, targetGroup)
+                      shipDocker(env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
+                      deployDockerContainer(env.WORKSPACE, env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SCALE_SIZE, params.SOURCE_BRANCH)
                   }
                 }
             }
@@ -172,10 +162,18 @@ pipeline {
     }
 }
 
-def deployDockerContainer(String workspace, String currEnv, String applicationName, String clusterName, String registryId,
-  String ecrURL, String tagVersion, String awsRegion, String scaleSize, String port, String sslPort, String cpu, String mem,
-  String targetGroup) {
+def deployDockerContainer(String workspace, String currEnv, String registryId, String ecrURL, String awsRegion, String scaleSize, String sourceBranch) {
     echo 'Deploying to ' + currEnv
+    def props = initializeApplicationVariables(currEnv)
+    def buildDir = props['projectBuildDirectory']
+    def tagVersion = props['projectVersion'] + "-" + sourceBranch
+    def applicationName = props['awsContainerName']
+    def clusterName = props['awsClusterName']
+    def port = props['awsContainerPort']
+    def sslPort = props['awsContainerSSLPort']
+    def cpu = props['awsContainerCpuProd']
+    def mem = props['awsContainerMemoryProd']
+    def targetGroup = props['awsTargetGroupProd']
     script {
 
         def cluster = ''
@@ -241,8 +239,11 @@ def buildDocker(String applicationName, String tagVersion, String gradleBuildFil
     sh 'docker build --no-cache --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' -t ' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
 }
 
-def shipDocker(appName, tagVersion, registryId, ecrURL, region) {
+def shipDocker(String currEnv, String registryId, String ecrURL, String region, String sourceBranch) {
     echo 'Pushing docker container to ECR...'
+    def props = initializeApplicationVariables(currEnv)
+    def tagVersion = props['projectVersion'] + "-" + sourceBranch
+    def appName = props['awsContainerName']
     sh 'docker tag ' + appName + ':' + tagVersion + ' ' + registryId + '.' + ecrURL + '/' + appName + ':' + tagVersion
     sh 'eval $(aws ecr get-login --no-include-email --region ' + region + ' | sed \'s|https://||\')'
     sh 'docker push ' + registryId + '.' + ecrURL + '/' + appName + ':' + tagVersion
