@@ -23,9 +23,10 @@ pipeline {
     }
 
     parameters {
-        string(name: 'APPLICATION_NAME', defaultValue: 'bpg-csp-data-access-service', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'SOURCE_BRANCH', defaultValue: 'master', description: 'Application name branch to build')
         string(name: 'SCALE_SIZE', defaultValue: '0', description: 'AWS Instance scale up number')
+        string(name: 'ECS_TIMEOUT', defaultValue: '5', description: 'Timeout value of deployment to ECS in minutes')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
@@ -140,7 +141,7 @@ pipeline {
                   script {
                       initARCredentials()
                       shipDocker(env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
-                      deployDockerContainer(env.WORKSPACE, env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SCALE_SIZE, params.SOURCE_BRANCH)
+                      deployDockerContainer(env.WORKSPACE, env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SCALE_SIZE, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
                   }
                 }
             }
@@ -162,7 +163,7 @@ pipeline {
     }
 }
 
-def deployDockerContainer(String workspace, String currEnv, String registryId, String ecrURL, String awsRegion, String scaleSize, String sourceBranch) {
+def deployDockerContainer(String workspace, String currEnv, String registryId, String ecrURL, String awsRegion, String scaleSize, String sourceBranch, String deploymentTimeout) {
     echo 'Deploying to ' + currEnv
     def props = initializeApplicationVariables(currEnv)
     def buildDir = props['projectBuildDirectory']
@@ -206,9 +207,9 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
         }
 
         if(targetGroup) {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --target-group-arn ' + targetGroup + ' --container-name ' + applicationName + ' --container-port ' + port + ' --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --target-group-arn ' + targetGroup + ' --container-name ' + applicationName + ' --container-port ' + port + ' --deployment-max-percent 100 --deployment-min-healthy-percent 50 --timeout ' + deploymentTimeout + ' --force-deployment --create-log-groups'
         } else {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --deployment-max-percent 100 --deployment-min-healthy-percent 50 --force-deployment --create-log-groups'
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --deployment-max-percent 100 --deployment-min-healthy-percent 50 --timeout ' + deploymentTimeout + ' --force-deployment --create-log-groups'
         }
 
         if (scaleSize != '0') {
