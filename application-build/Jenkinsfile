@@ -177,24 +177,26 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
     def targetGroup = props['awsTargetGroupProd']
     script {
 
-        def cluster = ''
-        def dockerComposeFile = ''
-        def awsLogGroup = ''
+        def environmentString = currEnv != 'prod' ? "${currEnv}-" : ""
         // Standardize the AWS resource name based on ENV
-        if (currEnv != 'prod') {
-           cluster = currEnv + "-" + clusterName
-           dockerComposeFile = currEnv + "-" + applicationName + ".yml"
-           awsLogGroup = currEnv + "-" + applicationName
-        } else {
-           cluster = clusterName
-           dockerComposeFile = applicationName + ".yml"
-           awsLogGroup = applicationName
-        }
+        def cluster = environmentString + clusterName
+        def dockerComposeFile = environmentString + "${applicationName}.yml"
+        def awsLogGroup = environmentString + applicationName
+
         echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup +" ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
-        sh 'cat ' + workspace + '/application-build/docker_compose.yml | sed "s|\\$environment|'+currEnv+'|g;s|\\$APPLICATION_NAME|'+applicationName+
-          '|g;s|\\$REGISTRY_ID|'+registryId+'|g;s|\\$ECR_URL|'+ecrURL+'|g;s|\\$TAG_VERSION|'+tagVersion+'|g;s|\\$AWS_REGION|'+awsRegion+
-          '|g;s|\\$AWS_LOG_GROUP|'+awsLogGroup+'|g;s|\\$port|'+port+'|g;s|\\$sslPort|'+sslPort+
-          '|g;s|\\$cpu|'+cpu+'|g;s|\\$mem|'+mem+'|g" > '+dockerComposeFile
+        sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +
+                'sed "s|\\$environment|'+currEnv+'|g;' +
+                    's|\\$APPLICATION_NAME|'+applicationName+'|g;' +
+                    's|\\$REGISTRY_ID|'+registryId+'|g;' +
+                    's|\\$ECR_URL|'+ecrURL+'|g;' +
+                    's|\\$TAG_VERSION|'+tagVersion+'|g;' +
+                    's|\\$AWS_REGION|'+awsRegion+'|g;' +
+                    's|\\$AWS_LOG_GROUP|'+awsLogGroup+'|g;' +
+                    's|\\$port|'+port+'|g;' +
+                    's|\\$sslPort|'+sslPort+'|g;' +
+                    's|\\$cpu|'+cpu+'|g;' +
+                    's|\\$mem|'+mem+'|g" > '+dockerComposeFile
+
         sh 'cat ' + dockerComposeFile
 
         def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster " + cluster + " --region " + awsRegion).trim()
@@ -207,13 +209,32 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
         }
 
         if(targetGroup) {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --target-group-arn ' + targetGroup + ' --container-name ' + applicationName + ' --container-port ' + port + ' --deployment-max-percent 100 --deployment-min-healthy-percent 50 --timeout ' + deploymentTimeout + ' --force-deployment --create-log-groups'
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+                    ' --region ' + awsRegion +
+                    ' --cluster ' + cluster +
+                    ' service up --target-group-arn ' + targetGroup +
+                    ' --container-name ' + applicationName +
+                    ' --container-port ' + port +
+                    ' --deployment-max-percent 100' +
+                    ' --deployment-min-healthy-percent 50' +
+                    ' --timeout ' + deploymentTimeout +
+                    ' --force-deployment --create-log-groups'
         } else {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service up --deployment-max-percent 100 --deployment-min-healthy-percent 50 --timeout ' + deploymentTimeout + ' --force-deployment --create-log-groups'
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+                    ' --region ' + awsRegion +
+                    ' --cluster ' + cluster +
+                    ' service up' +
+                    ' --deployment-max-percent 100' +
+                    ' --deployment-min-healthy-percent 50' +
+                    ' --timeout ' + deploymentTimeout +
+                    ' --force-deployment --create-log-groups'
         }
 
         if (scaleSize != '0') {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile + ' --region ' + awsRegion + ' --cluster ' + cluster + ' service scale ' + scaleSize
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+                    ' --region ' + awsRegion +
+                    ' --cluster ' + cluster +
+                    ' service scale ' + scaleSize
         }
     }
 }
