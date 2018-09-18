@@ -90,10 +90,12 @@ pipeline {
                 timeout(time: 1, unit: 'HOURS') {
                     input message: 'Deploy to Test?'
                 }
-                script {
-                    echo 'Running TEST:Deploy'
-                }
-            }
+                dir(params.APPLICATION_NAME) {
+                  script {
+                      deployDockerContainer(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SCALE_SIZE, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
+                  }
+               }
+           }
         }
 
         stage('TEST:Sanity') {
@@ -172,9 +174,9 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
     def clusterName = props['awsClusterName']
     def port = props['awsContainerPort']
     def sslPort = props['awsContainerSSLPort']
-    def cpu = props['awsContainerCpuProd']
-    def mem = props['awsContainerMemoryProd']
-    def targetGroup = props['awsTargetGroupProd']
+    def cpu = props['awsContainerCpu.'+ currEnv]
+    def mem = props['awsContainerMemory.'+ currEnv]
+    def targetGroup = props['awsTargetGroup.'+ currEnv]
     script {
 
         def environmentString = currEnv != 'prod' ? "${currEnv}-" : ""
