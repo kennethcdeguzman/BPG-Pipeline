@@ -1,5 +1,6 @@
 #!/usr/bin/env groovy
 import groovy.json.JsonSlurper
+import java.time.Instant
 
 pipeline {
     agent any
@@ -16,6 +17,12 @@ pipeline {
         PROD_REGISTRY_ID = '704608996963'
         SLEEP_TIME_IN_SECONDS = '5'
         AWS_REGION = 'us-west-2'
+        
+        REGRESSION_SCRIPT_VALUE = 'regression'
+        SANITY_SCRIPT_VALUE = 'sanity'
+        
+        DEPLOYMENT_MAX_PERCENT = '100'
+        DEPLOYMENT_MIN_PERCENT = '0'
     }
 
     options {
@@ -75,8 +82,15 @@ pipeline {
             }
         }
         stage('DEV:Regression') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
             steps {
                 echo 'Running Regression Test'
+                // TODO: Enable this later
+                //runRobotTest(env.ENV_DEV, APPLICATION_NAME, env.REGRESSION_SCRIPT_VALUE)
             }
         }
 
@@ -99,8 +113,14 @@ pipeline {
         }
 
         stage('TEST:Sanity') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_TEST
+                }
+            }
             steps {
                 echo 'Running Sanity Test'
+                runRobotTest(env.ENV_TEST, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
             }
         }
 
@@ -209,7 +229,10 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
         if (containerCount < 1) {
             error("Build failed because there's no container instance to deploy to")
         }
-
+        
+        // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
+        def deploymentMinHealthyPercent =  containerCount > 1 ? "50" : env.DEPLOYMENT_MIN_PERCENT
+        
         if(targetGroup) {
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
@@ -217,8 +240,8 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
                     ' service up --target-group-arn ' + targetGroup +
                     ' --container-name ' + applicationName +
                     ' --container-port ' + port +
-                    ' --deployment-max-percent 100' +
-                    ' --deployment-min-healthy-percent 50' +
+                    ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT +
+                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --timeout ' + deploymentTimeout +
                     ' --force-deployment --create-log-groups'
         } else {
@@ -226,8 +249,8 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
                     ' service up' +
-                    ' --deployment-max-percent 100' +
-                    ' --deployment-min-healthy-percent 50' +
+                    ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT +
+                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --timeout ' + deploymentTimeout +
                     ' --force-deployment --create-log-groups'
         }
@@ -284,4 +307,50 @@ def initializeApplicationVariables(String environment) {
   echo "Gradle file path: " + gradle_file_path
   def props = readProperties file: "${gradle_file_path}"
   return props
+}
+
+
+def runRobotTest(currEnv, appName, tagName){
+    def time = env.SLEEP_TIME_IN_SECONDS
+    echo "Waiting ${SLEEP_TIME_IN_SECONDS} seconds for deployment to complete prior starting the " + tagName + " tests"
+    sleep time.toInteger()
+    
+    def props = initializeApplicationVariables(currEnv)
+    def regTestDirPath = props['regressionTestDirectory']
+    def passKey = props['awsRobotConfigPassKey']
+    def salt = props['awsRobotConfigSalt']
+    def mailReceipients = props['robotTestReportRecipients']
+    if(regTestDirPath) {
+        if(fileExists(env.WORKSPACE+"/"+appName+ "/"+ regTestDirPath))  {
+            dir(appName+'/' + regTestDirPath) {
+                script {
+                    def emailSubject = appName + ' - '+ tagName +' ('+ currEnv +') '+  Instant.now()
+                    def emailBody = ''
+                    try {
+                        sh '${ROBOT_BIN} -v key:' + passKey + ' -v salt:'+ salt + ' -v timeout:10 -v env:'+currEnv+' --include '+ tagName+ ' *'
+                    } catch(Exception error){
+                        emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
+                    } finally {
+                        step([$class           : 'RobotPublisher',
+                              passThreshold    : 100,
+                              unstableThreshold: 100,
+                              logFileName      : 'log.html',
+                              outputPath       : '',
+                              outputFileName   : 'output.xml',
+                              reportFileName   : 'report.html',
+                              otherFiles       : ''])
+                              
+                        
+                        emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
+                        // TODO: Include Jason on report mail thread (JSupena@Carlsonwagonlit.com) on final version.
+                        emailext (to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, '+mailReceipients, subject: emailSubject, body: emailBody)
+                    } 
+               }
+            }  
+        }  else {
+            echo "Missing/wrong Regression test directory: "+ appName  
+        }
+    } else {
+       echo "Testcases not available in : "+ appName  
+    }
 }
