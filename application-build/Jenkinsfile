@@ -1,6 +1,6 @@
 #!/usr/bin/env groovy
-import groovy.json.JsonSlurper
 import java.time.Instant
+import groovy.json.JsonSlurperClassic
 
 pipeline {
     agent any
@@ -17,12 +17,15 @@ pipeline {
         PROD_REGISTRY_ID = '704608996963'
         SLEEP_TIME_IN_SECONDS = '5'
         AWS_REGION = 'us-west-2'
-        
+
         REGRESSION_SCRIPT_VALUE = 'regression'
         SANITY_SCRIPT_VALUE = 'sanity'
-        
+
         DEPLOYMENT_MAX_PERCENT = '100'
         DEPLOYMENT_MIN_PERCENT = '0'
+
+        GRADLE_PROPERTIES_FILE = 'gradle.properties'
+        DEPLOYMENT_PROPERTIES_FILE = 'deployment.properties'
     }
 
     options {
@@ -32,55 +35,59 @@ pipeline {
     parameters {
         string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'SOURCE_BRANCH', defaultValue: 'master', description: 'Application name branch to build')
-        string(name: 'SCALE_SIZE', defaultValue: '0', description: 'AWS Instance scale up number')
-        string(name: 'ECS_TIMEOUT', defaultValue: '5', description: 'Timeout value of deployment to ECS in minutes')
+        string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
 
-        booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
-        booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
+        booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: true, description: 'Deploy to Test Environment?')
         booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
         booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
     }
 
     stages {
-        stage('DEV:Deploy') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_DEV
-                }
-            }
+        stage('Build') {
             steps {
                 script {
-                  sh 'mkdir ' + params.APPLICATION_NAME
+                    sh 'mkdir ' + params.APPLICATION_NAME
                 }
                 dir(params.APPLICATION_NAME) {
-                  git(branch: "${SOURCE_BRANCH}",
-                      credentialsId: "${GIT_CREDENTIALSID}",
-                      url: "${CWT_GIT_URL}${APPLICATION_NAME}.git")
-                  script {
-                    def props = initializeApplicationVariables(env.ENV_DEV)
-                    String applicationName = props['awsContainerName'].toString()
-                    String buildDir = props['projectBuildDirectory'].toString()
-                    String tagVersion = props['projectVersion'].toString() + "-${SOURCE_BRANCH}"
-                    String port = props['awsContainerPort'].toString()
-                    echo 'applicationName : '+applicationName
-                    echo 'buildDir : '+buildDir
-                    echo 'tagVersion : '+tagVersion
-                    sh 'cp ~jenkins/userContent/.keystore ' + buildDir + '/'
-                    // To overcome "unable to prepare context: the Dockerfile must be within the build context".
-                    // Copy generalized Dockerfile inside the application
-                    sh 'cat '+env.WORKSPACE+'/application-build/Dockerfile | sed "s|\\$App_Name|'+applicationName+'|g;s|\\$App_Version|'+tagVersion+'|g;" > '+buildDir+'/Dockerfile'
-                    sh 'cat '+buildDir+'/Dockerfile'
-                    dir(buildDir) {
-                      echo "Building..."
-                      sh "chmod +x gradlew"
-                      sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion="+tagVersion
+                    git(branch: "${SOURCE_BRANCH}",
+                            credentialsId: "${GIT_CREDENTIALSID}",
+                            url: "${CWT_GIT_URL}${APPLICATION_NAME}.git")
+                    script {
+                        def applicationProps = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
+
+                        String appName = params.APPLICATION_NAME
+                        String buildDir = applicationProps['projectBuildDirectory'].toString()
+                        String tagVersion = applicationProps['projectVersion'].toString() + "-${SOURCE_BRANCH}"
+
+                        echo 'applicationName : ' + params.APPLICATION_NAME
+                        echo 'buildDir : ' + buildDir
+                        echo 'tagVersion : ' + tagVersion
+
+                        sh 'cp ~jenkins/userContent/.keystore ' + buildDir + '/'
+
+                        sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile | sed "s|\\$App_Name|' + appName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
+                        sh 'cat ' + buildDir + '/Dockerfile'
+                        dir(buildDir) {
+                            echo "Building..."
+                            sh "chmod +x gradlew"
+                            sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=" + tagVersion
+                        }
+                        buildDocker(appName, tagVersion, buildDir)
+                        shipDocker(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
                     }
-                    buildDocker(applicationName, tagVersion, buildDir)
-                    shipDocker(env.ENV_PROD, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
-                  }
                 }
             }
         }
+//        stage('DEV:Deploy') {
+//            when {
+//                expression {
+//                    return params.DEPLOY_TO_DEV
+//                }
+//            }
+//            steps {
+//                echo "Deploying to Dev"
+//            }
+//        }
         stage('DEV:Regression') {
             when {
                 expression {
@@ -100,16 +107,19 @@ pipeline {
                     return params.DEPLOY_TO_TEST
                 }
             }
+            environment {
+                DEPLOYMENT_PROPS = ''
+            }
             steps {
                 timeout(time: 1, unit: 'HOURS') {
                     input message: 'Deploy to Test?'
                 }
                 dir(params.APPLICATION_NAME) {
-                  script {
-                      deployDockerContainer(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SCALE_SIZE, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
-                  }
-               }
-           }
+                    script {
+                        deployDockerContainer(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
+                    }
+                }
+            }
         }
 
         stage('TEST:Sanity') {
@@ -154,17 +164,18 @@ pipeline {
             }
             environment {
                 AWS_PROD_ROLE = credentials('aws-prod-role')
+                DEPLOYMENT_PROPS = ''
             }
             steps {
                 timeout(time: 1, unit: 'HOURS') {
                     input message: 'Deploy to Prod?'
                 }
                 dir(params.APPLICATION_NAME) {
-                  script {
-                      initARCredentials()
-                      shipDocker(env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
-                      deployDockerContainer(env.WORKSPACE, env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SCALE_SIZE, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
-                  }
+                    script {
+                        initARCredentials()
+                        shipDocker(params.APPLICATION_NAME, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
+                        deployDockerContainer(env.WORKSPACE, env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
+                    }
                 }
             }
         }
@@ -174,6 +185,7 @@ pipeline {
     post {
         always {
             echo "Wipe the workspace!"
+            junit testResults: 'build/test-results/test/*.xml,**/build/test-results/test/*.xml,**/target/surefire-reports/*.xml' , allowEmptyResults: true
             cleanWs()
         }
         success {
@@ -185,60 +197,79 @@ pipeline {
     }
 }
 
-def deployDockerContainer(String workspace, String currEnv, String registryId, String ecrURL, String awsRegion, String scaleSize, String sourceBranch, String deploymentTimeout) {
+//todo: fatal could not read Username for 'https://github.com': No such file or address
+def tag(tagName) {
+    try {
+        withCredentials([[$class: 'UsernamePasswordMultiBinding', credentialsId: 'MyID', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_PASSWORD']]) {
+            sh("${git} config credential.username ${env.GIT_USERNAME}")
+            sh("${git} config credential.helper '!echo password=\$GIT_PASSWORD; echo'")
+            sh("GIT_ASKPASS=true ${git} push origin :refs/tags/${tagName}")
+            sh("${git} tag -a ${tagName} -m ${env.JOB_DISPLAY_URL}")
+            sh("${git} push origin ${tagName}")
+        }
+    } finally {
+        sh("${git} config --unset credential.username")
+        sh("${git} config --unset credential.helper")
+    }
+}
+
+def deployDockerContainer(String workspace, String currEnv, String registryId, String ecrURL, String awsRegion, String sourceBranch, String deploymentTimeout) {
     echo 'Deploying to ' + currEnv
-    def props = initializeApplicationVariables(currEnv)
-    def buildDir = props['projectBuildDirectory']
-    def tagVersion = props['projectVersion'] + "-" + sourceBranch
-    def applicationName = props['awsContainerName']
-    def clusterName = props['awsClusterName']
-    def port = props['awsContainerPort']
-    def sslPort = props['awsContainerSSLPort']
-    def cpu = props['awsContainerCpu.'+ currEnv]
-    def mem = props['awsContainerMemory.'+ currEnv]
-    def targetGroup = props['awsTargetGroup.'+ currEnv]
+    def applicationProps = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
+
+    def appName = params.APPLICATION_NAME
+    def tagVersion = applicationProps['projectVersion'] + "-" + sourceBranch
+    def cpu = applicationProps['containerCpu.' + currEnv]
+    def mem = applicationProps['containerMemory.' + currEnv]
+
+    println 'workspace: ' + workspace
+
+    def deploymentProps = loadProperties(workspace + '/application-build/', env.DEPLOYMENT_PROPERTIES_FILE)
+    def clusterName = deploymentProps[appName + '.clusterName']
+    def port = deploymentProps[appName + '.containerPort']
+    def sslPort = deploymentProps[appName + '.containerSSLPort']
+    def targetGroup = deploymentProps[appName + '.targetGroup.' + currEnv]
+
     script {
-
         def environmentString = currEnv != 'prod' ? "${currEnv}-" : ""
-        // Standardize the AWS resource name based on ENV
         def cluster = environmentString + clusterName
-        def dockerComposeFile = environmentString + "${applicationName}.yml"
-        def awsLogGroup = environmentString + applicationName
+        def dockerComposeFile = environmentString + "${appName}.yml"
+        def awsLogGroup = environmentString + appName
 
-        echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup +" ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
+        echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
         sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +
-                'sed "s|\\$environment|'+currEnv+'|g;' +
-                    's|\\$APPLICATION_NAME|'+applicationName+'|g;' +
-                    's|\\$REGISTRY_ID|'+registryId+'|g;' +
-                    's|\\$ECR_URL|'+ecrURL+'|g;' +
-                    's|\\$TAG_VERSION|'+tagVersion+'|g;' +
-                    's|\\$AWS_REGION|'+awsRegion+'|g;' +
-                    's|\\$AWS_LOG_GROUP|'+awsLogGroup+'|g;' +
-                    's|\\$port|'+port+'|g;' +
-                    's|\\$sslPort|'+sslPort+'|g;' +
-                    's|\\$cpu|'+cpu+'|g;' +
-                    's|\\$mem|'+mem+'|g" > '+dockerComposeFile
+                'sed "s|\\$environment|' + currEnv + '|g;' +
+                's|\\$APPLICATION_NAME|' + appName + '|g;' +
+                's|\\$REGISTRY_ID|' + registryId + '|g;' +
+                's|\\$ECR_URL|' + ecrURL + '|g;' +
+                's|\\$TAG_VERSION|' + tagVersion + '|g;' +
+                's|\\$AWS_REGION|' + awsRegion + '|g;' +
+                's|\\$AWS_LOG_GROUP|' + awsLogGroup + '|g;' +
+                's|\\$port|' + port + '|g;' +
+                's|\\$sslPort|' + sslPort + '|g;' +
+                's|\\$cpu|' + cpu + '|g;' +
+                's|\\$mem|' + mem + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
 
         def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster " + cluster + " --region " + awsRegion).trim()
-        def describeClustersJSON = readJSON text: describeClustersRS.toString()
+        def describeClustersJSON = convertResponseToJson(describeClustersRS)
         def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
-        int containerCount = registeredContainerCount as int
+        def containerCount = registeredContainerCount
         println("Current container count is " + containerCount)
         if (containerCount < 1) {
             error("Build failed because there's no container instance to deploy to")
         }
-        
+
         // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
-        def deploymentMinHealthyPercent =  containerCount > 1 ? "50" : env.DEPLOYMENT_MIN_PERCENT
-        
-        if(targetGroup) {
+        def deploymentMinHealthyPercent = containerCount > 1 ? "50" : env.DEPLOYMENT_MIN_PERCENT
+
+        if (targetGroup) {
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
                     ' service up --target-group-arn ' + targetGroup +
-                    ' --container-name ' + applicationName +
+                    ' --container-name ' + appName +
                     ' --container-port ' + port +
                     ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
@@ -255,12 +286,12 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
                     ' --force-deployment --create-log-groups'
         }
 
-        if (scaleSize != '0') {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-                    ' --region ' + awsRegion +
-                    ' --cluster ' + cluster +
-                    ' service scale ' + scaleSize
-        }
+//        if (scaleSize != '0') {
+//            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+//                    ' --region ' + awsRegion +
+//                    ' --cluster ' + cluster +
+//                    ' service scale ' + containerCount
+//        }
     }
 }
 
@@ -286,11 +317,10 @@ def buildDocker(String applicationName, String tagVersion, String gradleBuildFil
     sh 'docker build --no-cache --build-arg App_Name=' + applicationName + ' --build-arg App_Version=' + tagVersion + ' -t ' + applicationName + ':' + tagVersion + ' ' + gradleBuildFileDir
 }
 
-def shipDocker(String currEnv, String registryId, String ecrURL, String region, String sourceBranch) {
+def shipDocker(String appName, String registryId, String ecrURL, String region, String sourceBranch) {
     echo 'Pushing docker container to ECR...'
-    def props = initializeApplicationVariables(currEnv)
+    def props = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
     def tagVersion = props['projectVersion'] + "-" + sourceBranch
-    def appName = props['awsContainerName']
     sh 'docker tag ' + appName + ':' + tagVersion + ' ' + registryId + '.' + ecrURL + '/' + appName + ':' + tagVersion
     sh 'eval $(aws ecr get-login --no-include-email --region ' + region + ' | sed \'s|https://||\')'
     sh 'docker push ' + registryId + '.' + ecrURL + '/' + appName + ':' + tagVersion
@@ -298,37 +328,36 @@ def shipDocker(String currEnv, String registryId, String ecrURL, String region, 
 
 @NonCPS
 def convertResponseToJson(String response) {
-    return new JsonSlurper().parseText(response)
+    return new JsonSlurperClassic().parseText(response)
 }
 
-def initializeApplicationVariables(String environment) {
-  echo 'Initializing application variables for '+environment+' environment'
-  def gradle_file_path = sh(returnStdout: true, script: "find . -name 'gradle.properties' | sed 's#^./##'").trim()
-  echo "Gradle file path: " + gradle_file_path
-  def props = readProperties file: "${gradle_file_path}"
-  return props
+def loadProperties(String path, String file) {
+    def file_path = sh(returnStdout: true, script: "find " + path + " -name '" + file + "' | sed 's#^./##'").trim()
+    echo "File path: " + file_path
+    def props = readProperties file: "${file_path}"
+
+    return props
 }
 
-
-def runRobotTest(currEnv, appName, tagName){
+def runRobotTest(currEnv, appName, tagName) {
     def time = env.SLEEP_TIME_IN_SECONDS
     echo "Waiting ${SLEEP_TIME_IN_SECONDS} seconds for deployment to complete prior starting the " + tagName + " tests"
     sleep time.toInteger()
-    
-    def props = initializeApplicationVariables(currEnv)
+
+    def props = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
     def regTestDirPath = props['regressionTestDirectory']
-    def passKey = props['awsRobotConfigPassKey']
-    def salt = props['awsRobotConfigSalt']
+    def passKey = props['robotConfigPassKey']
+    def salt = props['robotConfigSalt']
     def mailReceipients = props['robotTestReportRecipients']
-    if(regTestDirPath) {
-        if(fileExists(env.WORKSPACE+"/"+appName+ "/"+ regTestDirPath))  {
-            dir(appName+'/' + regTestDirPath) {
+    if (regTestDirPath) {
+        if (fileExists(env.WORKSPACE + "/" + appName + "/" + regTestDirPath)) {
+            dir(appName + '/' + regTestDirPath) {
                 script {
-                    def emailSubject = appName + ' - '+ tagName +' ('+ currEnv +') '+  Instant.now()
+                    def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
                     def emailBody = ''
                     try {
-                        sh '${ROBOT_BIN} -v key:' + passKey + ' -v salt:'+ salt + ' -v timeout:10 -v env:'+currEnv+' --include '+ tagName+ ' *'
-                    } catch(Exception error){
+                        sh '${ROBOT_BIN} -v key:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' *'
+                    } catch (Exception error) {
                         emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
                     } finally {
                         step([$class           : 'RobotPublisher',
@@ -339,18 +368,18 @@ def runRobotTest(currEnv, appName, tagName){
                               outputFileName   : 'output.xml',
                               reportFileName   : 'report.html',
                               otherFiles       : ''])
-                              
-                        
+
+
                         emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
                         // TODO: Include Jason on report mail thread (JSupena@Carlsonwagonlit.com) on final version.
-                        emailext (to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, '+mailReceipients, subject: emailSubject, body: emailBody)
-                    } 
-               }
-            }  
-        }  else {
-            echo "Missing/wrong Regression test directory: "+ appName  
+                        emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, ' + mailReceipients, subject: emailSubject, body: emailBody)
+                    }
+                }
+            }
+        } else {
+            echo "Missing/wrong Regression test directory: " + appName
         }
     } else {
-       echo "Testcases not available in : "+ appName  
+        echo "Testcases not available in : " + appName
     }
 }
