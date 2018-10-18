@@ -7,10 +7,16 @@ services:
     image: $REGISTRY_ID.$ECR_URL/$APPLICATION_NAME:$TAG_VERSION
     cpu_shares: $cpu
     mem_limit: $mem
+    extra_hosts:
+      - "zookeeper-1:$zookeeper1"
+      - "zookeeper-2:$zookeeper2"
+      - "zookeeper-3:$zookeeper3"
+      - "kafka-1:$kafka1"
+      - "kafka-2:$kafka2"
+      - "kafka-3:$kafka3"
     ports:
       - "$port:$port"
       - "$sslPort:$sslPort"
-
     logging:
       driver: awslogs
       options:

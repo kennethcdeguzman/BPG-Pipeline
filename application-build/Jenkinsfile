@@ -26,6 +26,7 @@ pipeline {
 
         GRADLE_PROPERTIES_FILE = 'gradle.properties'
         DEPLOYMENT_PROPERTIES_FILE = 'deployment.properties'
+        INFRASTRUCTURE_PROPERTIES_FILE = 'infrastructure.properties'
     }
 
     options {
@@ -144,8 +145,10 @@ pipeline {
                 timeout(time: 1, unit: 'HOURS') {
                     input message: 'Deploy to Staging?'
                 }
-                script {
-                    echo 'Running Sanity Test'
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        deployDockerContainer(env.WORKSPACE, env.ENV_STAGE, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
+                    }
                 }
             }
         }
@@ -230,6 +233,18 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
     def sslPort = deploymentProps[appName + '.containerSSLPort']
     def targetGroup = deploymentProps[appName + '.targetGroup.' + currEnv]
 
+    def awsEnv = 'non-prod'
+    if(currEnv == 'prod') {
+      awsEnv = 'prod'
+    }
+    def infrastructureProps = loadProperties(workspace + '/application-build/', env.INFRASTRUCTURE_PROPERTIES_FILE)
+    def zookeeperHost1 = infrastructureProps['bpg-csp-zookeeper-node1.' + awsEnv]
+    def zookeeperHost2 = infrastructureProps['bpg-csp-zookeeper-node2.' + awsEnv]
+    def zookeeperHost3 = infrastructureProps['bpg-csp-zookeeper-node3.' + awsEnv]
+    def kafkaHost1 = infrastructureProps['bpg-csp-kafka-node1.' + awsEnv]
+    def kafkaHost2 = infrastructureProps['bpg-csp-kafka-node2.' + awsEnv]
+    def kafkaHost3 = infrastructureProps['bpg-csp-kafka-node3.' + awsEnv]
+
     script {
         def environmentString = currEnv != 'prod' ? "${currEnv}-" : ""
         def cluster = environmentString + clusterName
@@ -248,6 +263,12 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
                 's|\\$port|' + port + '|g;' +
                 's|\\$sslPort|' + sslPort + '|g;' +
                 's|\\$cpu|' + cpu + '|g;' +
+                's|\\$zookeeper1|' + zookeeperHost1 + '|g;' +
+                's|\\$zookeeper2|' + zookeeperHost2 + '|g;' +
+                's|\\$zookeeper3|' + zookeeperHost3 + '|g;' +
+                's|\\$kafka1|' + kafkaHost1 + '|g;' +
+                's|\\$kafka2|' + kafkaHost2 + '|g;' +
+                's|\\$kafka3|' + kafkaHost3 + '|g;' +
                 's|\\$mem|' + mem + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
@@ -286,12 +307,14 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
                     ' --force-deployment --create-log-groups'
         }
 
-//        if (scaleSize != '0') {
-//            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-//                    ' --region ' + awsRegion +
-//                    ' --cluster ' + cluster +
-//                    ' service scale ' + containerCount
-//        }
+       if (containerCount > 1) {
+           sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+                   ' --region ' + awsRegion +
+                   ' --cluster ' + cluster +
+                   ' service scale ' + containerCount +
+                   ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
+                   ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT
+       }
     }
 }
 
