@@ -319,7 +319,7 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
                     ' --cluster ' + cluster +
                     ' service up --target-group-arn ' + targetGroup +
                     ' --container-name ' + appName +
-                    ' --container-port ' + port +
+                    ' --container-port ' + sslPort +
                     ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --timeout ' + deploymentTimeout +
