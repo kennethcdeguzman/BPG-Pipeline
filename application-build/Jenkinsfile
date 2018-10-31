@@ -176,8 +176,13 @@ pipeline {
         }
 
         stage('STAGING:Sanity') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_STAGING
+                }
+            }
             steps {
-                echo 'Runnin Sanity Test'
+                echo 'Running Sanity Test'
                 runRobotTest(env.ENV_STAGE, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
             }
         }
