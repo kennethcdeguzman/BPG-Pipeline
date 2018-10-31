@@ -8,6 +8,7 @@ pipeline {
         ENV_DEV = 'dev'
         ENV_TEST = 'test'
         ENV_STAGE = 'staging'
+        ENV_PERF = 'perf'
         ENV_PROD = 'prod'
 
         CWT_GIT_URL = "https://github.com/cwt-dev/"
@@ -39,6 +40,7 @@ pipeline {
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
 
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: true, description: 'Deploy to Test Environment?')
+        booleanParam(name: 'DEPLOY_TO_PERF', defaultValue: false, description: 'Deploy to Perf Environment?')
         booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
         booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
     }
@@ -71,7 +73,9 @@ pipeline {
                         dir(buildDir) {
                             echo "Building..."
                             sh "chmod +x gradlew"
+                            sh "./gradlew -version"
                             sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=" + tagVersion
+                            sh "ls build/libs"
                         }
                         buildDocker(appName, tagVersion, buildDir)
                         shipDocker(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH)
@@ -153,12 +157,25 @@ pipeline {
             }
         }
 
-        stage('STAGING:Sanity') {
+        stage('PERF:Deploy') {
             when {
                 expression {
-                    return params.DEPLOY_TO_STAGING
+                    return params.DEPLOY_TO_PERF
                 }
             }
+            steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input message: 'Deploy to Perf?'
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        deployDockerContainer(env.WORKSPACE, env.ENV_PERF, env.NON_PROD_REGISTRY_ID, env.ECR_URL, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
+                    }
+                }
+            }
+        }
+
+        stage('STAGING:Sanity') {
             steps {
                 echo 'Runnin Sanity Test'
                 runRobotTest(env.ENV_STAGE, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
@@ -297,7 +314,7 @@ def deployDockerContainer(String workspace, String currEnv, String registryId, S
                     ' --cluster ' + cluster +
                     ' service up --target-group-arn ' + targetGroup +
                     ' --container-name ' + appName +
-                    ' --container-port ' + port +
+                    ' --container-port ' + sslPort +
                     ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --timeout ' + deploymentTimeout +
