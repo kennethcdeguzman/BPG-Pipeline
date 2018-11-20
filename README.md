@@ -15,7 +15,7 @@
 
 ### Changed
 - Enabled all robot script runs
-- Expect `regressionTestDirectory` instead of `robotTestDirectory` from using microservices gradle.properties
+- Expect `robotTestDirectory` instead of `regressionTestDirectory` from using microservices gradle.properties
 
 ### Removed
 - Ability to build for non-dev environment
