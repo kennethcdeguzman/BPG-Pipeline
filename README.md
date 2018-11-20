@@ -23,7 +23,6 @@
 ## [1.0.0] - 2018-Nov-14
 ### Added
 - Entry for transformer in deployment.properties
-- Version navigation.
 
 ### Changed
 - AWS SSL target group ARN for staging
