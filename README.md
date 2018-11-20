@@ -1,0 +1,33 @@
+# Changelog
+
+## [Unreleased]
+### Changed
+- 
+
+## [2.0.0] - 2018-Nov-21
+### Added
+- Dev & Perf deployment stage using SSL resources
+- Git tagging for release version
+- Option to select docker image version from ECR non-prod for test, staging and perf environment
+- Option to select docker image version from ECR prod for prod environment
+- Error for pushing existing git tag
+- Error for pushing existing release tag either for non-prod or prod ECR 
+
+### Changed
+- Enabled all robot script runs
+- Expect `regressionTestDirectory` instead of `robotTestDirectory` from using microservices gradle.properties
+
+### Removed
+- Ability to build for non-dev environment
+
+## [1.0.0] - 2018-Nov-14
+### Added
+- Entry for transformer in deployment.properties
+- Version navigation.
+
+### Changed
+- AWS SSL target group ARN for staging
+
+### Removed
+- Ability to deploy using non-SSL 
+
