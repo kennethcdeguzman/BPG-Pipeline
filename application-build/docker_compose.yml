@@ -4,7 +4,7 @@ services:
     environment:
       - ENV=$environment
       - PORT=$sslPort
-    image: $REGISTRY_ID.$ECR_URL/$APPLICATION_NAME:$TAG_VERSION
+    image: $REGISTRY_ID.$ECR_HOST/$APPLICATION_NAME:$TAG_VERSION
     cpu_shares: $cpu
     mem_limit: $mem
     extra_hosts:
