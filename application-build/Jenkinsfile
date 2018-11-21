@@ -294,7 +294,7 @@ pipeline {
         stage('STAGING:Deploy') {
             when {
                 expression {
-                    return params.DEPLOY_TO_STAGING || params.DEPLOY_TO_PROD
+                    return params.DEPLOY_TO_STAGING
                 }
             }
             steps {
@@ -318,7 +318,7 @@ pipeline {
         stage('STAGING:Sanity') {
             when {
                 expression {
-                    return params.DEPLOY_TO_STAGING || params.DEPLOY_TO_PROD
+                    return params.DEPLOY_TO_STAGING
                 }
             }
             steps {

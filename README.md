@@ -4,6 +4,10 @@
 ### Changed
 - 
 
+## [2.0.4] - 2018-Nov-21
+### Changed
+- Disable running staging deployment, staging sanity and push to ECR prod if deploy to prod is ticked
+
 ## [2.0.3] - 2018-Nov-21
 ### Fixed
 - AWS log group
