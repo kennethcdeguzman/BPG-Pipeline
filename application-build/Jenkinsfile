@@ -387,7 +387,7 @@ pipeline {
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.PROD_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        deployECRImage(env.WORKSPACE, ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
                     }
                 }
             }
@@ -438,10 +438,10 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
 
     script {
-        def env = !currEnv.equals('prod') ? "${currEnv}" : ""
-        def cluster = "${env}-${clusterName}"
-        def dockerComposeFile = "${env}-${appName}.yml"
-        def awsLogGroup = env + appName
+        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
+        def cluster = "${envPrefix}${clusterName}"
+        def dockerComposeFile = "${envPrefix}${appName}.yml"
+        def awsLogGroup = envPrefix + appName
 
         echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
         sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +

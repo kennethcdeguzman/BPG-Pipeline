@@ -4,6 +4,11 @@
 ### Changed
 - 
 
+## [2.0.3] - 2018-Nov-21
+### Fixed
+- AWS log group
+- prod cluster prefix
+
 ## [2.0.2] - 2018-Nov-21
 ### Added
 - SSL target group ARN for dev env
