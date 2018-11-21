@@ -285,7 +285,7 @@ pipeline {
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        deployECRImage(env.WORKSPACE, env.ENV_PERF, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
                     }
                 }
             }
@@ -438,10 +438,10 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
 
     script {
-        def environmentString = currEnv.equals('prod') ? "${currEnv}" : ""
-        def cluster = environmentString + clusterName
-        def dockerComposeFile = "${environmentString}-${appName}.yml"
-        def awsLogGroup = environmentString + appName
+        def env = !currEnv.equals('prod') ? "${currEnv}" : ""
+        def cluster = "${env}-${clusterName}"
+        def dockerComposeFile = "${env}-${appName}.yml"
+        def awsLogGroup = env + appName
 
         echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
         sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +
@@ -475,7 +475,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         }
 
         // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
-        def deploymentMinHealthyPercent = containerCount > 1 ? "50" : env.DEPLOYMENT_MIN_PERCENT
+        def deploymentMinHealthyPercent = containerCount > 1 ? "50" : DEPLOYMENT_MIN_PERCENT
 
         if (targetGroup) {
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
@@ -484,7 +484,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                     ' service up --target-group-arn ' + targetGroup +
                     ' --container-name ' + appName +
                     ' --container-port ' + sslPort +
-                    ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT +
+                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --timeout ' + deploymentTimeout +
                     ' --force-deployment --create-log-groups'
@@ -493,7 +493,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
                     ' service up' +
-                    ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT +
+                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --timeout ' + deploymentTimeout +
                     ' --force-deployment --create-log-groups'
@@ -505,7 +505,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                     ' --cluster ' + cluster +
                     ' service scale ' + containerCount +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
-                    ' --deployment-max-percent ' + env.DEPLOYMENT_MAX_PERCENT
+                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT
         }
     }
 }
