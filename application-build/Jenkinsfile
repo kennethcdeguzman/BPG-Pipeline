@@ -384,10 +384,13 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                     script {
+                        assumeProdRole()
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.PROD_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
                         deployECRImage(env.WORKSPACE, ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        unsetProdRoleVars()
                     }
                 }
             }
