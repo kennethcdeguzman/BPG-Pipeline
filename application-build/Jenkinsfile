@@ -335,7 +335,7 @@ pipeline {
             }
             when {
                 expression {
-                    return params.DEPLOY_TO_STAGING || params.DEPLOY_TO_PROD
+                    return params.DEPLOY_TO_STAGING
                 }
             }
             steps {
@@ -441,7 +441,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
         def cluster = "${envPrefix}${clusterName}"
         def dockerComposeFile = "${envPrefix}${appName}.yml"
-        def awsLogGroup = envPrefix + appName
+        def awsLogGroup = "${envPrefix}${appName}"
 
         echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
         sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +
