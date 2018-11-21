@@ -4,7 +4,11 @@
 ### Changed
 - 
 
-## [2.0.0] - 2018-Nov-21
+## [2.0.1] - 2018-Nov-21
+### Fixed
+- Perf stage deployment
+
+## [2.0.0] - 2018-Nov-20
 ### Added
 - Dev & Perf deployment stage using SSL resources
 - Git tagging for release version
