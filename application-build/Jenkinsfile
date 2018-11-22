@@ -553,12 +553,12 @@ def runRobotTest(currEnv, appName, tagName) {
 
     if (testDir) {
         if (fileExists(env.WORKSPACE + "/" + appName + "/" + testDir)) {
-            dir(appName + '/' + testDir) {
+            dir(env.WORKSPACE + "/" + appName + '/' + testDir) {
                 script {
                     def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
                     def emailBody = ''
                     try {
-                        sh '${ROBOT_BIN} -v key:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' *'
+                        sh '${ROBOT_BIN} -v key:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
                     } catch (Exception error) {
                         emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
                     } finally {
