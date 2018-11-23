@@ -220,25 +220,28 @@ pipeline {
                 }
             }
             steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input message: 'Push ECR to Non_prod?'
+                }
                 dir(params.APPLICATION_NAME) {
                     script {
                         def imageName = params.APPLICATION_NAME
                         def repository = params.APPLICATION_NAME
-                        def ecrURL = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def nonProdEcrUrl = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
                         def tag = USER_DEPLOYMENT_VERSION_CHOICE
                         String releaseTag = tag.replaceAll('-.*$', '')
                         println(releaseTag)
 
-                        sh "docker pull ${ecrURL}/${imageName}:${tag}"
+                        sh "docker pull ${nonProdEcrUrl}/${imageName}:${tag}"
 
                         boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, NON_PROD_REGISTRY_ID, repository, releaseTag)
                         println('ecrImageExist: ' + ecrImageExist)
                         if (ecrImageExist) {
-                            error("Docker image ${imageName} with ${tag} already exist in non-prod ECR registry ${prodEcrUrl}")
+                            error("Docker image ${imageName} with ${tag} already exist in non-prod ECR registry ${nonProdEcrUrl}")
                         }
 
-                        sh "docker tag ${ecrURL}/${imageName}:${tag} ${ecrURL}/${imageName}:${releaseTag}"
-                        sh "docker push ${ecrURL}/${imageName}:${releaseTag}"
+                        sh "docker tag ${nonProdEcrUrl}/${imageName}:${tag} ${nonProdEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker push ${nonProdEcrUrl}/${imageName}:${releaseTag}"
                     }
                 }
             }

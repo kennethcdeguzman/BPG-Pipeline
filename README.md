@@ -4,9 +4,16 @@
 ### Changed
 - 
 
+## [2.0.6] - 2018-Nov-23
+### Fixed
+- Error log no such property prodEcrUrl
+
+### Added
+- Decision input on Push ECR Non_prod Release  
+
 ## [2.0.5] - 2018-Nov-22
-### Changed
-- Fixed robot test path issue
+### Fixed
+- Robot test path issue
 
 ## [2.0.4] - 2018-Nov-21
 ### Changed
