@@ -112,7 +112,7 @@ pipeline {
                             echo "Building..."
                             sh "chmod +x gradlew"
                             sh "./gradlew -version"
-                            sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=" + tagVersion
+                            sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=" + tagVersion
                             sh "ls build/libs"
                         }
                         def ecrURL = "${env.NON_PROD_REGISTRY_ID}.${ECR_HOST}"

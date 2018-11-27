@@ -1,8 +1,8 @@
 # Changelog
-
-## [Unreleased]
-### Changed
-- 
+ 
+## [2.0.7] - 2018-Nov-27
+### Added
+- Sonar run on gradle build
 
 ## [2.0.6] - 2018-Nov-23
 ### Fixed
