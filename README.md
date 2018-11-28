@@ -1,5 +1,8 @@
 # Changelog
 
+## [2.0.9] - 2018-Nov-28
+### Added
+- Modified port for CDR in Cluster f of deployment.properties
 
 ## [2.0.8] - 2018-Nov-28
 ### Added
