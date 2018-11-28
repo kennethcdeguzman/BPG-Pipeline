@@ -1,5 +1,10 @@
 # Changelog
- 
+
+
+## [2.0.8] - 2018-Nov-28
+### Added
+- CDR entry to deployment.properties
+
 ## [2.0.7] - 2018-Nov-27
 ### Added
 - Sonar run on gradle build
