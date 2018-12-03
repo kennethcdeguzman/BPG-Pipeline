@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+### Fixed
+- Failing regression/sanity will flag failure and won't be able to proceed to next stage
+- Missing `robotTestDirectory`/`regressionTestDirectory` (defined in gradle.properties) will will flag failure and won't be able to proceed to next stage
+
 ## [2.1.0] - 2018-Nov-29
 ### Added
 - Ability to deploy Kafka QA Tool via bpg-pipelines master on SSL
