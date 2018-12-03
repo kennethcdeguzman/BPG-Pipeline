@@ -4,17 +4,8 @@
 ### Added
 - Ability to deploy Kafka QA Tool via bpg-pipelines master on SSL
 - Ability to choose bookingMoldeVersion during jenkins job build 
-
-## [2.0.9] - 2018-Nov-28
-### Added
 - Modified port for CDR in Cluster f of deployment.properties
-
-## [2.0.8] - 2018-Nov-28
-### Added
 - CDR entry to deployment.properties
-
-## [2.0.7] - 2018-Nov-27
-### Added
 - Sonar run on gradle build
 
 ## [2.0.6] - 2018-Nov-23
