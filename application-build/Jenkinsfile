@@ -166,6 +166,7 @@ pipeline {
                     return params.DEPLOY_TO_DEV
                 }
             }
+            agent { label "regression"}
             steps {
                 echo 'Running Regression Test'
                 dir(params.APPLICATION_NAME) {
@@ -205,6 +206,7 @@ pipeline {
                     return params.DEPLOY_TO_TEST
                 }
             }
+            agent { label "regression"}
             steps {
                 dir(params.APPLICATION_NAME) {
                     echo 'Running Sanity Test'
