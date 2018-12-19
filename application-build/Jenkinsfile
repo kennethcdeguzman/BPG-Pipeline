@@ -10,6 +10,7 @@ pipeline {
         ENV_STAGING = 'staging'
         ENV_PERF = 'perf'
         ENV_PROD = 'prod'
+        ENV_NON_PROD = 'nonProd'
 
         GIT_REMOTE_HOST = 'github.com'
         GIT_REMOTE_CWT = 'cwt-dev'
@@ -51,6 +52,9 @@ pipeline {
 
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
         INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
+        KAFKA_QA_TOOL = 'bpg-csp-kafka-qa-tool'
+
+        BOOKING_MODEL_VERSION = ''
     }
 
 
@@ -94,6 +98,13 @@ pipeline {
                 }
             }
             steps {
+                script {
+                    if (params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
+                        BOOKING_MODEL_VERSION = input(
+                                id: 'userInput', message: 'Enter Booking Model Version',
+                                parameters: [string(name: 'Booking Model', defaultValue: '1.0.0')])
+                    }
+                }
                 dir(params.APPLICATION_NAME) {
                     script {
                         String appName = params.APPLICATION_NAME
@@ -112,7 +123,13 @@ pipeline {
                             echo "Building..."
                             sh "chmod +x gradlew"
                             sh "./gradlew -version"
-                            sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=" + tagVersion
+                            if(params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
+                                echo "bookingModelVersion: ${BOOKING_MODEL_VERSION}"
+                                sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PbookingModelVersion=${BOOKING_MODEL_VERSION}"
+                            }
+                            else {
+                                sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+                            }
                             sh "ls build/libs"
                         }
                         def ecrURL = "${env.NON_PROD_REGISTRY_ID}.${ECR_HOST}"
@@ -146,9 +163,6 @@ pipeline {
                 expression {
                     return params.DEPLOY_TO_DEV
                 }
-            }
-            environment {
-                DEPLOYMENT_PROPS = ''
             }
             steps {
                 dir(params.APPLICATION_NAME) {
@@ -426,9 +440,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     println 'tagVersion: ' + tagVersion
 
     def deploymentProps = loadProperties(workspace + '/application-build/', env.DEPLOYMENT_PROPERTIES_FILE)
-    def clusterName = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}"]
-    def port = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
-    def sslPort = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
+    def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
+    def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
     def targetGroup = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
 
     def awsEnv = 'non-prod'
@@ -445,14 +458,19 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     script {
         def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
-        def cluster = "${envPrefix}${clusterName}"
+        def cluster = resolveClusterName(appName, currEnv, deploymentProps)
+
+        println('cluster: ' + cluster)
+
         def dockerComposeFile = "${envPrefix}${appName}.yml"
         def awsLogGroup = "${envPrefix}${appName}"
+
+        def serviceName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
 
         echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
         sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +
                 'sed "s|\\$environment|' + currEnv + '|g;' +
-                's|\\$APPLICATION_NAME|' + appName + '|g;' +
+                's|\\$SERVICE_NAME|' + serviceName + '|g;' +
                 's|\\$REGISTRY_ID|' + registryId + '|g;' +
                 's|\\$ECR_HOST|' + ecrHostName + '|g;' +
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
@@ -487,6 +505,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
+                    ' --project-name ' + serviceName +
                     ' service up --target-group-arn ' + targetGroup +
                     ' --container-name ' + appName +
                     ' --container-port ' + sslPort +
@@ -498,6 +517,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
+                    ' --project-name ' + serviceName +
                     ' service up' +
                     ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
@@ -509,11 +529,29 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
+                    ' --project-name ' + serviceName +
                     ' service scale ' + containerCount +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT
         }
     }
+}
+
+def resolveClusterName(app, env, props) {
+    def clusterName
+    if (app.equals(KAFKA_QA_TOOL)) {
+        if (!env.equals(ENV_PROD)) {
+            clusterName = props["${app}.${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}.${ENV_NON_PROD}"]
+            println('QATOOL non-prod: ' + clusterName)
+        } else {
+            clusterName = props["${app}.${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}.${ENV_PROD}"]
+            println('QATOOL prod: ' + clusterName)
+        }
+    } else {
+        def envPrefix = !env.equals(ENV_PROD) ? "${env}-" : ""
+        clusterName = envPrefix + props["${app}.${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}"]
+    }
+    return clusterName
 }
 
 def assumeProdRole() {

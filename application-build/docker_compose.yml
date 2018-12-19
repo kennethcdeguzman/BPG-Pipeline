@@ -1,6 +1,6 @@
 version: '2'
 services:
-  $APPLICATION_NAME:
+  $SERVICE_NAME:
     environment:
       - ENV=$environment
       - PORT=$sslPort
