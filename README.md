@@ -1,9 +1,17 @@
 # Changelog
 
 ## [Unreleased]
-### Fixed
+- Deploying tomcatWar application type
+- default.properties
+- Migration of gradle.properties to a new file deployment.properties in the application folder
+- `runSonar` properties in default.properties or deployment.properties
+
+## [2.2.0] - 2018-Dec-19
+### Added
+- Ability to deploy microservice using tag or branch
+- Rename SOURCE_BRANCH to GIT_POINTER
 - Failing regression/sanity will flag failure and won't be able to proceed to next stage
-- Missing `robotTestDirectory`/`regressionTestDirectory` (defined in gradle.properties) will will flag failure and won't be able to proceed to next stage
+- Missing `robotTestDirectory`/`regressionTestDirectory` (defined in gradle.properties) will flag failure and won't be able to proceed to next stage
 
 ## [2.1.0] - 2018-Nov-29
 ### Added

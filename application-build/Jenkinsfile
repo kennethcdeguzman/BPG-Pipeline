@@ -64,7 +64,7 @@ pipeline {
 
     parameters {
         string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
-        string(name: 'SOURCE_BRANCH', defaultValue: 'master', description: 'Application name branch to build')
+        string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
@@ -81,9 +81,13 @@ pipeline {
                     sh "mkdir $params.APPLICATION_NAME"
                 }
                 dir(params.APPLICATION_NAME) {
-                    git(branch: "${SOURCE_BRANCH}",
-                            credentialsId: "${GIT_CREDENTIALSID}",
-                            url: "${CWT_GIT_URL}${APPLICATION_NAME}.git")
+                    checkout scm: [
+                            $class: 'GitSCM',
+                            userRemoteConfigs: [[
+                                credentialsId: "${GIT_CREDENTIALSID}",
+                                url: "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
+                            branches: [[name: "${GIT_POINTER}"]]
+                    ], poll: false
                 }
                 script {
                     GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
@@ -109,7 +113,7 @@ pipeline {
                     script {
                         String appName = params.APPLICATION_NAME
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
-                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${SOURCE_BRANCH}"
+                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${GIT_POINTER}"
 
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
@@ -149,7 +153,7 @@ pipeline {
                 dir(params.APPLICATION_NAME) {
                     script {
                         def imageName = params.APPLICATION_NAME
-                        def tag = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + '_' + params.SOURCE_BRANCH
+                        def tag = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + '_' + params.GIT_POINTER
                         def ecrURL = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
 
                         sh "docker push ${ecrURL}/${imageName}:${tag}"
@@ -168,7 +172,7 @@ pipeline {
                 dir(params.APPLICATION_NAME) {
                     script {
                         echo 'Dev deploy'
-                        deployECRImage(env.WORKSPACE, env.ENV_DEV, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT)
+                        deployECRImage(env.WORKSPACE, env.ENV_DEV, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT)
                     }
                 }
             }
@@ -205,7 +209,7 @@ pipeline {
                     script {
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 
                         USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
                     }
@@ -302,7 +306,7 @@ pipeline {
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_PERF, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        deployECRImage(env.WORKSPACE, env.ENV_PERF, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
                     }
                 }
             }
@@ -324,7 +328,7 @@ pipeline {
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
 
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 
                         USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
                     }
@@ -406,7 +410,7 @@ pipeline {
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.PROD_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.SOURCE_BRANCH, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        deployECRImage(env.WORKSPACE, ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
                         unsetProdRoleVars()
                     }
                 }
