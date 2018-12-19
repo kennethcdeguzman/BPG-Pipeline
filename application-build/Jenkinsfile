@@ -564,6 +564,9 @@ def runRobotTest(currEnv, appName, tagName) {
                         sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
                     } catch (Exception error) {
                         emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
+                        if (currentBuild.result == 'UNSTABLE')
+                            currentBuild.result = 'FAILURE'
+                        throw error
                     } finally {
                         step([$class           : 'RobotPublisher',
                               passThreshold    : 100,
@@ -574,7 +577,6 @@ def runRobotTest(currEnv, appName, tagName) {
                               reportFileName   : 'report.html',
                               otherFiles       : ''])
 
-
                         emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
                         emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, ' + mailReceipients, subject: emailSubject, body: emailBody)
                     }
@@ -582,9 +584,13 @@ def runRobotTest(currEnv, appName, tagName) {
             }
         } else {
             echo "Missing/wrong Regression test directory: " + appName
+            currentBuild.result = 'FAILURE'
+            throw error("Missing/wrong Regression test directory: " + appName)
         }
     } else {
         echo "Testcases not available in : " + appName
+        currentBuild.result = 'FAILURE'
+        throw error("Testcases not available in : " + appName)
     }
 }
 
