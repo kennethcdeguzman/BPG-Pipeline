@@ -345,7 +345,7 @@ pipeline {
             steps {
                 echo 'Running Sanity Test'
                 dir(params.APPLICATION_NAME) {
-                    runRobotTest(env.ENV_STAGE, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
+                    runRobotTest(env.ENV_STAGING, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
                 }
             }
         }
@@ -469,12 +469,12 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         def dockerComposeFile = "${envPrefix}${appName}.yml"
         def awsLogGroup = "${envPrefix}${appName}"
 
-        def serviceName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
+        def applicationName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
 
         echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
         sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +
                 'sed "s|\\$environment|' + currEnv + '|g;' +
-                's|\\$SERVICE_NAME|' + serviceName + '|g;' +
+                's|\\$APPLICATION_NAME|' + applicationName + '|g;' +
                 's|\\$REGISTRY_ID|' + registryId + '|g;' +
                 's|\\$ECR_HOST|' + ecrHostName + '|g;' +
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
@@ -509,7 +509,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
-                    ' --project-name ' + serviceName +
+                    ' --project-name ' + applicationName +
                     ' service up --target-group-arn ' + targetGroup +
                     ' --container-name ' + appName +
                     ' --container-port ' + sslPort +
@@ -521,7 +521,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
-                    ' --project-name ' + serviceName +
+                    ' --project-name ' + applicationName +
                     ' service up' +
                     ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
@@ -533,7 +533,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --region ' + awsRegion +
                     ' --cluster ' + cluster +
-                    ' --project-name ' + serviceName +
+                    ' --project-name ' + applicationName +
                     ' service scale ' + containerCount +
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT

@@ -6,6 +6,11 @@
 - Migration of gradle.properties to a new file deployment.properties in the application folder
 - `runSonar` properties in default.properties or deployment.properties
 
+## [2.2.1] - 2018-Jan-04
+### Fixed
+- null `env` on sanity run stage #65
+- compose file logging and ECR image name
+
 ## [2.2.0] - 2018-Dec-19
 ### Added
 - Ability to deploy microservice using tag or branch
