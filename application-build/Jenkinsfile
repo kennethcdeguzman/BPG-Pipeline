@@ -53,6 +53,7 @@ pipeline {
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
         INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
         KAFKA_QA_TOOL = 'bpg-csp-kafka-qa-tool'
+        COMPARATOR = 'bpg-csp-comparator-tool'
 
         BOOKING_MODEL_VERSION = ''
     }
@@ -130,6 +131,9 @@ pipeline {
                             if(params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
                                 echo "bookingModelVersion: ${BOOKING_MODEL_VERSION}"
                                 sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PbookingModelVersion=${BOOKING_MODEL_VERSION}"
+                            }
+                            else if(params.APPLICATION_NAME.equals(env.COMPARATOR)) {
+                                sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                             }
                             else {
                                 sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"

@@ -1,10 +1,25 @@
 # Changelog
 
-## [Unreleased]
-- Deploying tomcatWar application type
-- default.properties
-- Migration of gradle.properties to a new file deployment.properties in the application folder
-- `runSonar` properties in default.properties or deployment.properties
+## [Unreleased (not in master)]
+
+### Added
+- Support to deploy `tomcatWar` application type
+- (internal) **tomcatWar_Dockerfile**
+- Require **deployment.properties** which intend to contain deployment specific properties which is previously in **gradle.properties** (`projectBuildDirectory`, `containerCpu.$env`, `containerMemory.$env`)
+- (internal) **default.properties** which holds the majority properties for bpg-pipelines services to avoid explicit definition in **deployment.properties**
+- `appType=springBoot`, `runSonar=true`, `runRobot=true`, `quorumKafkaUser=true`, `singleInstanceDeployment=false` and `buildWithBookingModelVersion=false` to **default.properties**
+
+### Changed
+- Required `projectGroupId` and `projectVersion` in **gradle.properties**
+- (internal) Renamed **Dockerfile** to **springBoot_Dockerfile**
+- (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable. 
+
+## [2.2.2] - 2018-Jan-16
+### Added 
+- Target group for amadeus message listener
+
+### Fixed
+- Comparator deployment 
 
 ## [2.2.1] - 2018-Jan-04
 ### Fixed
