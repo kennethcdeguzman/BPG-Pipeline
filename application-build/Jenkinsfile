@@ -19,7 +19,6 @@ pipeline {
         ECR_HOST = "dkr.ecr.us-west-2.amazonaws.com"
         NON_PROD_REGISTRY_ID = '379831576876'
         PROD_REGISTRY_ID = '704608996963'
-        SLEEP_TIME_IN_SECONDS = '5'
         AWS_REGION = 'us-west-2'
 
         REGRESSION_SCRIPT_VALUE = 'regression'
@@ -67,6 +66,7 @@ pipeline {
         string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
+        string(name: 'SLEEP_TIME_IN_SECONDS', defaultValue: '30', description: 'Time to wait after deployment before tests are executed')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
@@ -587,8 +587,8 @@ def loadProperties(String path, String file) {
 }
 
 def runRobotTest(currEnv, appName, tagName) {
-    def time = env.SLEEP_TIME_IN_SECONDS
-    echo "Waiting ${SLEEP_TIME_IN_SECONDS} seconds for deployment to complete prior starting the " + tagName + " tests"
+    def time = params.SLEEP_TIME_IN_SECONDS
+    echo "Waiting ${params.SLEEP_TIME_IN_SECONDS} seconds for deployment to complete prior starting the " + tagName + " tests"
     sleep time.toInteger()
 
     def regTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR]
