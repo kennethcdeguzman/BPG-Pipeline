@@ -55,6 +55,12 @@ pipeline {
         COMPARATOR = 'bpg-csp-comparator-tool'
 
         BOOKING_MODEL_VERSION = ''
+
+        INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR = 'bpg-csp-jaeger-collector.hosts'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR = 'bpg-csp-fluentd-aggregator.primaryHost'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.primaryPort'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryHost'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryPort'
     }
 
 
@@ -121,6 +127,8 @@ pipeline {
                         echo 'tagVersion : ' + tagVersion
 
                         sh 'cp ~jenkins/userContent/.keystore ' + buildDir + '/'
+                        sh 'cp ' + env.WORKSPACE + '/application-build/fluent.conf ' + buildDir + '/'
+                        sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint.sh ' + buildDir + '/'
 
                         sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile | sed "s|\\$App_Name|' + appName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
                         sh 'cat ' + buildDir + '/Dockerfile'
@@ -463,6 +471,11 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}1.${awsEnv}"]
     def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${awsEnv}"]
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
+    def jaegerCollectorHosts = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR}.${awsEnv}"]
+    def fluentdPrimaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR}.${awsEnv}"]
+    def fluentdPrimaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR}.${awsEnv}"]
+    def fluentdSecondaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR}.${awsEnv}"]
+    def fluentdSecondaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR}.${awsEnv}"]
 
     script {
         def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
@@ -493,6 +506,12 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$kafka1|' + kafkaHost1 + '|g;' +
                 's|\\$kafka2|' + kafkaHost2 + '|g;' +
                 's|\\$kafka3|' + kafkaHost3 + '|g;' +
+                's|\\$SERVICE_NAME|' + appName + '|g;' +
+                's|\\$jaegerCollectorHosts|' + jaegerCollectorHosts + '|g;' +
+                's|\\$fluentdPrimaryHost|' + fluentdPrimaryHost + '|g;' +
+                's|\\$fluentdPrimaryPort|' + fluentdPrimaryPort + '|g;' +
+                's|\\$fluentdSecondaryHost|' + fluentdSecondaryHost + '|g;' +
+                's|\\$fluentdSecondaryPort|' + fluentdSecondaryPort + '|g;' +
                 's|\\$mem|' + mem + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
