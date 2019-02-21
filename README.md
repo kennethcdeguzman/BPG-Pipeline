@@ -14,6 +14,18 @@
 - (internal) Renamed **Dockerfile** to **springBoot_Dockerfile**
 - (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable. 
 
+## [2.4.0] - 2019-Feb-21
+### Fixed
+- Missing test directories when job tries to use regression slave node
+
+### Added 
+- *RUN_REGRESSION* flag jenkins job parameter. False by default
+- (internal) *Stash Robot Scripts* stage. Needed because of the current pipeline implementation limitation
+
+### Changed
+- Regression and Sanity will run on slave node
+- *IMPORTANT:* `regressionTestDirectory` or `robotTestDirectory` path in *gradle.properties* should be a *direct/indirect* parent of actual robot scripts and resources
+
 ## [2.2.3] - 2019-Jan-16
 ### Added 
 - Target group for all micro-services in Perf env

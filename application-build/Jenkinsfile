@@ -63,7 +63,6 @@ pipeline {
         INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryPort'
     }
 
-
     options {
         buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '5'))
     }
@@ -75,6 +74,7 @@ pipeline {
         string(name: 'SLEEP_TIME_IN_SECONDS', defaultValue: '30', description: 'Time to wait after deployment before tests are executed')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
+        booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
         booleanParam(name: 'DEPLOY_TO_PERF', defaultValue: false, description: 'Deploy to Perf Environment?')
         booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
@@ -89,11 +89,11 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                     checkout scm: [
-                            $class: 'GitSCM',
+                            $class           : 'GitSCM',
                             userRemoteConfigs: [[
-                                credentialsId: "${GIT_CREDENTIALSID}",
-                                url: "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
-                            branches: [[name: "${GIT_POINTER}"]]
+                                                        credentialsId: "${GIT_CREDENTIALSID}",
+                                                        url          : "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
+                            branches         : [[name: "${GIT_POINTER}"]]
                     ], poll: false
                 }
                 script {
@@ -136,14 +136,12 @@ pipeline {
                             echo "Building..."
                             sh "chmod +x gradlew"
                             sh "./gradlew -version"
-                            if(params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
+                            if (params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
                                 echo "bookingModelVersion: ${BOOKING_MODEL_VERSION}"
                                 sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PbookingModelVersion=${BOOKING_MODEL_VERSION}"
-                            }
-                            else if(params.APPLICATION_NAME.equals(env.COMPARATOR)) {
+                            } else if (params.APPLICATION_NAME.equals(env.COMPARATOR)) {
                                 sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
-                            }
-                            else {
+                            } else {
                                 sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                             }
                             sh "ls build/libs"
@@ -190,10 +188,41 @@ pipeline {
             }
         }
 
-        stage('DEV:Regression') {
+        stage('Stash Robot Scripts') {
             when {
                 expression {
-                    return params.DEPLOY_TO_DEV
+                    return params.RUN_REGRESSION
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        def regTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR]
+                        def robotTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_DIR]
+                        //support backward compatibility
+                        def testDir = robotTestDirPath ? robotTestDirPath : regTestDirPath
+
+                        if(testDir) {
+                            try {
+                                stash name: "robot-scripts", includes: "${testDir}/**"
+                            } catch (Exception e) {
+                                currentBuild.result = 'FAILURE'
+                                throw error("Missing/wrong Regression test directory: ${testDir}")
+                            }
+                        } else {
+                            currentBuild.result = 'FAILURE'
+                            throw error("Unable to find 'robotTestDir' or 'regressionTestDir' in gradle.properties")
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('DEV:Regression') {
+            agent { label "regression" }
+            when {
+                expression {
+                    return params.RUN_REGRESSION
                 }
             }
             steps {
@@ -230,6 +259,7 @@ pipeline {
         }
 
         stage('TEST:Sanity') {
+            agent { label "regression" }
             when {
                 expression {
                     return params.DEPLOY_TO_TEST
@@ -349,6 +379,7 @@ pipeline {
         }
 
         stage('STAGING:Sanity') {
+            agent { label "regression" }
             when {
                 expression {
                     return params.DEPLOY_TO_STAGING
@@ -610,52 +641,35 @@ def runRobotTest(currEnv, appName, tagName) {
     echo "Waiting ${params.SLEEP_TIME_IN_SECONDS} seconds for deployment to complete prior starting the " + tagName + " tests"
     sleep time.toInteger()
 
-    def regTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR]
-    def robotTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_DIR]
     def passKey = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY]
     def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
     def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
 
-    //support backward compatibility
-    def testDir = robotTestDirPath ? robotTestDirPath : regTestDirPath
+    script {
+        unstash "robot-scripts"
 
-    if (testDir) {
-        if (fileExists(env.WORKSPACE + "/" + appName + "/" + testDir)) {
-            dir(env.WORKSPACE + "/" + appName + '/' + testDir) {
-                script {
-                    def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
-                    def emailBody = ''
-                    try {
-                        sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
-                    } catch (Exception error) {
-                        emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
-                        if (currentBuild.result == 'UNSTABLE')
-                            currentBuild.result = 'FAILURE'
-                        throw error
-                    } finally {
-                        step([$class           : 'RobotPublisher',
-                              passThreshold    : 100,
-                              unstableThreshold: 100,
-                              logFileName      : 'log.html',
-                              outputPath       : '',
-                              outputFileName   : 'output.xml',
-                              reportFileName   : 'report.html',
-                              otherFiles       : ''])
+        def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
+        def emailBody = ''
+        try {
+            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
+        } catch (Exception error) {
+            emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
+            if (currentBuild.result == 'UNSTABLE')
+                currentBuild.result = 'FAILURE'
+            throw error
+        } finally {
+            step([$class           : 'RobotPublisher',
+                  passThreshold    : 100,
+                  unstableThreshold: 100,
+                  logFileName      : 'log.html',
+                  outputPath       : '',
+                  outputFileName   : 'output.xml',
+                  reportFileName   : 'report.html',
+                  otherFiles       : ''])
 
-                        emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
-                        emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, ' + mailReceipients, subject: emailSubject, body: emailBody)
-                    }
-                }
-            }
-        } else {
-            echo "Missing/wrong Regression test directory: " + appName
-            currentBuild.result = 'FAILURE'
-            throw error("Missing/wrong Regression test directory: " + appName)
+            emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
+            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, ' + mailReceipients, subject: emailSubject, body: emailBody)
         }
-    } else {
-        echo "Testcases not available in : " + appName
-        currentBuild.result = 'FAILURE'
-        throw error("Testcases not available in : " + appName)
     }
 }
 
