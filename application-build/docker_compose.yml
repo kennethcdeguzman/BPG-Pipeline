@@ -7,7 +7,7 @@ services:
       - SERVICE_NAME=$SERVICE_NAME
       - JAEGER_COLLECTOR_HOSTS=$jaegerCollectorHosts
       - FLUENTD_PRIMARY_HOST=$fluentdPrimaryHost
-      - FLUENTD_PRIMARY_PORT=$fluentdPrimaryHost
+      - FLUENTD_PRIMARY_PORT=$fluentdPrimaryPort
       - FLUENTD_SECONDARY_HOST=$fluentdSecondaryHost
       - FLUENTD_SECONDARY_PORT=$fluentdSecondaryPort
     image: $REGISTRY_ID.$ECR_HOST/$APPLICATION_NAME:$TAG_VERSION

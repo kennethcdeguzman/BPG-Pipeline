@@ -14,6 +14,10 @@
 - (internal) Renamed **Dockerfile** to **springBoot_Dockerfile**
 - (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable. 
 
+## [2.4.1] - 2019-Feb-22
+### Fixed
+- Logs didn't forwarded to ElasticSearch via FluentD 
+
 ## [2.4.0] - 2019-Feb-21
 ### Fixed
 - Missing test directories when job tries to use regression slave node

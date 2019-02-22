@@ -127,7 +127,7 @@ pipeline {
                         echo 'tagVersion : ' + tagVersion
 
                         sh 'cp ~jenkins/userContent/.keystore ' + buildDir + '/'
-                        sh 'cp ' + env.WORKSPACE + '/application-build/fluent.conf ' + buildDir + '/'
+                        sh 'cat ' + env.WORKSPACE + '/application-build/fluent.conf | sed "s|\\$match_pattern|' + appName + '|g;" > ' + buildDir + '/fluent.conf'
                         sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint.sh ' + buildDir + '/'
 
                         sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile | sed "s|\\$App_Name|' + appName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
