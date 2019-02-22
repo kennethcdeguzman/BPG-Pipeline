@@ -20,6 +20,8 @@ pipeline {
         NON_PROD_REGISTRY_ID = '379831576876'
         PROD_REGISTRY_ID = '704608996963'
         AWS_REGION = 'us-west-2'
+        HEALTH_CHECK_PATH = '/admin/health'
+        ECS_MANAGE_EC2_INSTANCE_NAME_TAG_PREFIX = 'ECS Instance -'
 
         REGRESSION_SCRIPT_VALUE = 'regression'
         SANITY_SCRIPT_VALUE = 'sanity'
@@ -45,6 +47,7 @@ pipeline {
         GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS = 'robotTestReportRecipients'
 
         DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME = 'clusterName'
+        DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH = 'contextPath'
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT = 'containerPort'
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT = 'containerSSLPort'
         DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP = 'targetGroup'
@@ -71,7 +74,6 @@ pipeline {
         string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
-        string(name: 'SLEEP_TIME_IN_SECONDS', defaultValue: '30', description: 'Time to wait after deployment before tests are executed')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
@@ -222,7 +224,7 @@ pipeline {
             agent { label "regression" }
             when {
                 expression {
-                    return params.RUN_REGRESSION
+                    return params.RUN_REGRESSION || params.DEPLOY_TO_TEST
                 }
             }
             steps {
@@ -490,6 +492,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
     def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
     def targetGroup = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
+    def contextPath = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"]
 
     def awsEnv = 'non-prod'
     if (currEnv == 'prod') {
@@ -592,6 +595,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT
         }
+        verifyDeployment(cluster, sslPort, contextPath)
     }
 }
 
@@ -637,10 +641,6 @@ def loadProperties(String path, String file) {
 }
 
 def runRobotTest(currEnv, appName, tagName) {
-    def time = params.SLEEP_TIME_IN_SECONDS
-    echo "Waiting ${params.SLEEP_TIME_IN_SECONDS} seconds for deployment to complete prior starting the " + tagName + " tests"
-    sleep time.toInteger()
-
     def passKey = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY]
     def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
     def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
@@ -745,6 +745,47 @@ def unsetProdRoleVars() {
         unset AWS_ACCESS_KEY_ID
         unset AWS_SESSION_TOKEN
     """
+}
+
+def verifyDeployment(String cluster, String port, String contextPath) {
+    def scheme = 'https'
+    def ipAddressList = getIpAddress("${env.ECS_MANAGE_EC2_INSTANCE_NAME_TAG_PREFIX} ${cluster}")
+
+    def ipAddressCtr = 0
+
+    while(ipAddressCtr < ipAddressList.size()) {
+        ipAddressCtr = 0
+        sleep(10)
+        ipAddressList.each {
+            def rawResponse
+            try {
+                rawResponse = sh(returnStdout: true, script: "curl -k ${scheme}://${it}:${port}${contextPath}${env.HEALTH_CHECK_PATH}")
+                def jsonResponse = convertToJSON(rawResponse)
+                if(jsonResponse.status.toString().equalsIgnoreCase("UP")) {
+                    ipAddressCtr++
+                }
+            } catch (Exception e) {
+                echo "Not healthy: ${e}"
+            }
+        }
+    }
+    echo "Health check ${ipAddressList.size()} instance(s) is UP"
+}
+
+def getIpAddress(String nameTagValue) {
+    echo "nameTagValue: ${nameTagValue}"
+    def rawResponse = sh(returnStdout: true, script: "aws ec2 describe-instances --filters 'Name=tag:Name,Values=${nameTagValue}' --region ${env.AWS_REGION}")
+    def jsonResponse = convertToJSON(rawResponse)
+
+    def ipAddressList = []
+    jsonResponse.Reservations.each {
+        it.Instances.each {
+            echo "instance: ${it}"
+            ipAddressList.add(it.PrivateIpAddress)
+        }
+    }
+    echo "ipAddressList: ${ipAddressList}"
+    return ipAddressList
 }
 
 @NonCPS
