@@ -497,6 +497,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def awsEnv = 'non-prod'
     if (currEnv == 'prod') {
         awsEnv = 'prod'
+    } else if (currEnv == 'perf') {
+        awsEnv = 'perf'
     }
     def infrastructureProps = loadProperties(workspace + '/application-build/', env.INFRASTRUCTURE_PROPERTIES_FILE)
     def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${awsEnv}"]
