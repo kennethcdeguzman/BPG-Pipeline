@@ -3,6 +3,9 @@
 ## [Unreleased (not in master)]
 
 ### Added
+- Host detail for fluentd aggregator and jaeger collector
+
+### Added
 - Support to deploy `tomcatWar` application type
 - (internal) **tomcatWar_Dockerfile**
 - Require **deployment.properties** which intend to contain deployment specific properties which is previously in **gradle.properties** (`projectBuildDirectory`, `containerCpu.$env`, `containerMemory.$env`)
@@ -12,7 +15,7 @@
 ### Changed
 - Required `projectGroupId` and `projectVersion` in **gradle.properties**
 - (internal) Renamed **Dockerfile** to **springBoot_Dockerfile**
-- (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable. 
+- (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable.
 
 ## [2.4.3] - 2019-Feb-28
 ### Added
@@ -27,13 +30,13 @@
 
 ## [2.4.1] - 2019-Feb-22
 ### Fixed
-- Logs didn't forwarded to ElasticSearch via FluentD 
+- Logs didn't forwarded to ElasticSearch via FluentD
 
 ## [2.4.0] - 2019-Feb-21
 ### Fixed
 - Missing test directories when job tries to use regression slave node
 
-### Added 
+### Added
 - *RUN_REGRESSION* flag jenkins job parameter. False by default
 - (internal) *Stash Robot Scripts* stage. Needed because of the current pipeline implementation limitation
 
@@ -42,16 +45,16 @@
 - *IMPORTANT:* `regressionTestDirectory` or `robotTestDirectory` path in *gradle.properties* should be a *direct/indirect* parent of actual robot scripts and resources
 
 ## [2.2.3] - 2019-Jan-16
-### Added 
+### Added
 - Target group for all micro-services in Perf env
 
 
 ## [2.2.2] - 2019-Jan-16
-### Added 
+### Added
 - Target group for amadeus message listener
 
 ### Fixed
-- Comparator deployment 
+- Comparator deployment
 
 ## [2.2.1] - 2019-Jan-04
 ### Fixed
@@ -68,7 +71,7 @@
 ## [2.1.0] - 2018-Nov-29
 ### Added
 - Ability to deploy Kafka QA Tool via bpg-pipelines master on SSL
-- Ability to choose bookingMoldeVersion during jenkins job build 
+- Ability to choose bookingMoldeVersion during jenkins job build
 - Modified port for CDR in Cluster f of deployment.properties
 - CDR entry to deployment.properties
 - Sonar run on gradle build
@@ -108,7 +111,7 @@
 - Option to select docker image version from ECR non-prod for test, staging and perf environment
 - Option to select docker image version from ECR prod for prod environment
 - Error for pushing existing git tag
-- Error for pushing existing release tag either for non-prod or prod ECR 
+- Error for pushing existing release tag either for non-prod or prod ECR
 
 ### Changed
 - Enabled all robot script runs
@@ -125,5 +128,4 @@
 - AWS SSL target group ARN for staging
 
 ### Removed
-- Ability to deploy using non-SSL 
-
+- Ability to deploy using non-SSL
