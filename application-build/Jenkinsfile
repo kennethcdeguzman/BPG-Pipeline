@@ -492,7 +492,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
     def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
     def targetGroup = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
-    def contextPath = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"]
+    def contextPath = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ? deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] : ''
 
     def awsEnv = 'non-prod'
     if (currEnv == 'prod') {
