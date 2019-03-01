@@ -193,7 +193,7 @@ pipeline {
         stage('Stash Robot Scripts') {
             when {
                 expression {
-                    return params.RUN_REGRESSION
+                    return params.RUN_REGRESSION || params.DEPLOY_TO_TEST
                 }
             }
             steps {
