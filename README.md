@@ -17,6 +17,13 @@
 - (internal) Renamed **Dockerfile** to **springBoot_Dockerfile**
 - (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable.
 
+## [2.4.4] - 2019-Feb-28
+### Changed
+- Health check verification only after non-prod deployment
+
+### Added
+- Run Stash robot scripts when deploy to staging and perf is true
+
 ## [2.4.3] - 2019-Feb-28
 ### Added
 - Support for using perf zookeeper and kafka

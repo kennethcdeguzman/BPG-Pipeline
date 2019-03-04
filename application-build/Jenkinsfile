@@ -602,7 +602,9 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                     ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
                     ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT
         }
-        verifyDeployment(cluster, sslPort, contextPath)
+        if(!currEnv.equals('prod')) {
+            verifyDeployment(cluster, sslPort, contextPath)
+        }
     }
 }
 
