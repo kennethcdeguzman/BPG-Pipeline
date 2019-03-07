@@ -13,4 +13,4 @@ nohup fluentd -c /fluentd/etc/fluent.conf -vv &
 
 nohup /go/bin/agent-linux --collector.host-port ${JAEGER_COLLECTOR_HOSTS} --discovery.conn-check-timeout 20000ms &
 
-/usr/bin/java -jar ${SERVICE_NAME}.jar --spring.profiles.active=${ENV} --server.port=${PORT}
+/usr/bin/java -jar ${SERVICE_NAME}.jar --spring.profiles.active=${ENV} --server.port=${PORT} --logging.config=/opt/services/lib/logback-spring.xml

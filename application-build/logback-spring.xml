@@ -1,0 +1,58 @@
+<configuration>
+    <property name="prettyPrint" value="false" />
+    
+
+    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <layout class="ch.qos.logback.contrib.json.classic.JsonLayout">
+            <jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
+                <prettyPrint>${prettyPrint}</prettyPrint>
+            </jsonFormatter>
+            <timestampFormat>yyyy-MM-dd'T'HH:mm:ss.SSS</timestampFormat>
+            <includeContextName>false</includeContextName>
+            <appendLineSeparator>true</appendLineSeparator>
+        </layout>
+    </appender>
+
+    <appender name="ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="JSON" />
+    </appender>
+
+    <springProfile name="local">
+        <root level="info">
+            <appender-ref ref="ASYNC" />
+        </root>
+    </springProfile>
+    <springProfile name="!local">
+        <property name="logfile" value="/app/log/$logfile" />
+        <property name="archivedLogfile" value="/app/log/archived/$logfile" />
+        <appender name="FILE_APPENDER" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>${logfile}.log</file>
+
+            <layout class="ch.qos.logback.contrib.json.classic.JsonLayout">
+                <jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
+                    <prettyPrint>${prettyPrint}</prettyPrint>
+                </jsonFormatter>
+                <timestampFormat>yyyy-MM-dd'T'HH:mm:ss.SSS</timestampFormat>
+                <includeContextName>false</includeContextName>
+                <appendLineSeparator>true</appendLineSeparator>
+            </layout>
+
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <!-- rollover daily & on size -->
+                <maxFileSize>10MB</maxFileSize>
+                <fileNamePattern>
+                    ${archivedLogfile}_%d{dd-MM-yyyy}_%i.log
+                </fileNamePattern>
+                <maxHistory>3</maxHistory>
+                <totalSizeCap>30MB</totalSizeCap>
+            </rollingPolicy>
+        </appender>
+        <appender name="ASYNC_FILE_APPENDER" class="ch.qos.logback.classic.AsyncAppender">
+            <appender-ref ref="FILE_APPENDER" />
+        </appender>
+        <root level="info">
+            <appender-ref ref="ASYNC" />
+            <appender-ref ref="ASYNC_FILE_APPENDER" />
+        </root>
+    </springProfile>
+</configuration>
