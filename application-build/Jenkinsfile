@@ -167,7 +167,8 @@ pipeline {
                 dir(params.APPLICATION_NAME) {
                     script {
                         def imageName = params.APPLICATION_NAME
-                        def tag = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + '_' + params.GIT_POINTER
+                        def gitPointer = GIT_POINTER.replaceAll("/", "\\-")
+                        def tag = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + '_' + gitPointer
                         def ecrURL = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
 
                         sh "docker push ${ecrURL}/${imageName}:${tag}"
