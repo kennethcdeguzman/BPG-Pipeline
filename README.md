@@ -17,6 +17,10 @@
 - (internal) Renamed **Dockerfile** to **springBoot_Dockerfile**
 - (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable.
 
+## [2.4.6] - 2019-March-21
+### Added
+- Support for branch name with forward slash (/)
+
 ## [2.4.5] - 2019-March-05
 ### Changed
 - Override pipeline users (microservices) logback config with pipeline logback.xml

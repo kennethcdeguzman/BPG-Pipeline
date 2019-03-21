@@ -122,7 +122,8 @@ pipeline {
                     script {
                         String appName = params.APPLICATION_NAME
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
-                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${GIT_POINTER}"
+                        String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
+                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${gitPointer}"
 
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
