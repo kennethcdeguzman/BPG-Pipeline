@@ -1,0 +1,848 @@
+#!/usr/bin/env groovy
+import java.time.Instant
+import groovy.json.JsonSlurperClassic
+
+pipeline {
+    agent any
+    environment {
+        ENV_DEV = 'dev'
+        ENV_TEST = 'test'
+        ENV_STAGING = 'staging'
+        ENV_PERF = 'perf'
+        ENV_PROD = 'prod'
+        ENV_NON_PROD = 'nonProd'
+
+        GIT_REMOTE_HOST = 'github.com'
+        GIT_REMOTE_CWT = 'cwt-dev'
+        CWT_GIT_URL = "https://${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/"
+        GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
+        ECR_HOST = "dkr.ecr.us-west-2.amazonaws.com"
+        NON_PROD_REGISTRY_ID = '379831576876'
+        PROD_REGISTRY_ID = '704608996963'
+        AWS_REGION = 'us-west-2'
+        HEALTH_CHECK_PATH = '/admin/health'
+        ECS_MANAGE_EC2_INSTANCE_NAME_TAG_PREFIX = 'ECS Instance -'
+
+        REGRESSION_SCRIPT_VALUE = 'regression'
+        SANITY_SCRIPT_VALUE = 'sanity'
+
+        DEPLOYMENT_MAX_PERCENT = '100'
+        DEPLOYMENT_MIN_PERCENT = '0'
+
+        GRADLE_PROPERTIES = ''
+        USER_DEPLOYMENT_VERSION_CHOICE = ''
+
+        DEPLOYMENT_PROPERTIES_FILE = 'deployment.properties'
+        INFRASTRUCTURE_PROPERTIES_FILE = 'infrastructure.properties'
+        GRADLE_PROPERTIES_FILE = 'gradle.properties'
+
+        GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR = 'projectBuildDirectory'
+        GRADLE_PROPERTIES_KEY_PROJECT_VERSION = 'projectVersion'
+        GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR = 'regressionTestDirectory'
+        GRADLE_PROPERTIES_KEY_ROBOT_TEST_DIR = 'robotTestDirectory'
+        GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY = 'robotConfigPassKey'
+        GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT = 'robotConfigSalt'
+        GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS = 'robotTestReportRecipients'
+
+        DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME = 'clusterName'
+        DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH = 'contextPath'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT = 'containerPort'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT = 'containerSSLPort'
+        DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP = 'targetGroup'
+        DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT = 'task.memLimit'
+        DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT = 'task.cpuLimit'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT = 'container.memLimit'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION = 'container.memReservation'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES = 'container.cpuShares'
+        DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT = 'task.count'
+        DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS = 'applicationStartUpArgs'
+
+        INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
+        INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
+        KAFKA_QA_TOOL = 'bpg-csp-kafka-qa-tool'
+        COMPARATOR = 'bpg-csp-comparator-tool'
+
+        BOOKING_MODEL_VERSION = ''
+
+        INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR = 'bpg-csp-jaeger-collector.hosts'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR = 'bpg-csp-fluentd-aggregator.primaryHost'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.primaryPort'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryHost'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryPort'
+        INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER = 'bpg-int.loadBalancer'
+
+        DEFAULT_CONTAINER_CPU_SHARES = '0'
+        DEFAULT_CONTAINER_MEM_LIMIT = '0'
+        DEFAULT_CONTAINER_MEM_RESERVATION = '0'
+        DEFAULT_TASK_MEM_LIMIT_VALUE = 0
+        DEFAULT_TASK_NUMBER_DEV = 1
+        DEFAULT_TASK_NUMBER_TEST = 1
+        DEFAULT_TASK_NUMBER_STAGING = 1
+        DEFAULT_TASK_NUMBER_PERF = 1
+        DEFAULT_TASK_NUMBER_PROD = 2
+        DEFAULT_APP_START_UP_ARGS = ' '
+    }
+
+    options {
+        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '5'))
+    }
+
+    parameters {
+        string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: 'master', description: 'BPG pipeline branch')
+        string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
+        string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
+
+        booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
+        booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
+        booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
+        booleanParam(name: 'DEPLOY_TO_PERF', defaultValue: false, description: 'Deploy to Perf Environment?')
+        booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
+        booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
+    }
+
+    stages {
+        stage('Declarative: Checkout SCM - Service') {
+            steps {
+                script {
+                    sh "mkdir $params.APPLICATION_NAME"
+                }
+                dir(params.APPLICATION_NAME) {
+                    checkout scm: [
+                            $class           : 'GitSCM',
+                            userRemoteConfigs: [[
+                                                        credentialsId: "${GIT_CREDENTIALSID}",
+                                                        url          : "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
+                            branches         : [[name: "${GIT_POINTER}"]]
+                    ], poll: false
+                }
+                script {
+                    GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
+                }
+            }
+        }
+
+        stage('Build') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
+            steps {
+                script {
+                    if (params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
+                        BOOKING_MODEL_VERSION = input(
+                                id: 'userInput', message: 'Enter Booking Model Version',
+                                parameters: [string(name: 'Booking Model', defaultValue: '1.0.0')])
+                    }
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        String appName = params.APPLICATION_NAME
+                        String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
+                        String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
+                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${gitPointer}"
+
+                        echo 'applicationName : ' + appName
+                        echo 'buildDir : ' + buildDir
+                        echo 'tagVersion : ' + tagVersion
+
+                        sh 'cp ~jenkins/userContent/.keystore ' + buildDir + '/'
+                        sh 'cat ' + env.WORKSPACE + '/application-build/fluent.conf | sed "s|\\$match_pattern|' + appName + '|g;" > ' + buildDir + '/fluent.conf'
+                        sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint_v2.sh ' + buildDir + '/'
+                        sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring.xml'
+
+                        sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile_v2 | sed "s|\\$App_Name|' + appName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
+                        sh 'cat ' + buildDir + '/Dockerfile'
+                        dir(buildDir) {
+                            echo "Building..."
+                            sh "chmod +x gradlew"
+                            sh "./gradlew -version"
+                            if (params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
+                                echo "bookingModelVersion: ${BOOKING_MODEL_VERSION}"
+                                sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PbookingModelVersion=${BOOKING_MODEL_VERSION}"
+                            } else if (params.APPLICATION_NAME.equals(env.COMPARATOR)) {
+                                sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+                            } else {
+                                sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+                            }
+                            // sh "ls build/libs"
+                        }
+                        def ecrURL = "${env.NON_PROD_REGISTRY_ID}.${ECR_HOST}"
+                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir)
+                    }
+                }
+            }
+        }
+
+        stage('Push ECR Non_prod') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        def imageName = params.APPLICATION_NAME
+                        def gitPointer = GIT_POINTER.replaceAll("/", "\\-")
+                        def tag = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + '_' + gitPointer
+                        def ecrURL = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+
+                        sh "docker push ${ecrURL}/${imageName}:${tag}"
+                    }
+                }
+            }
+        }
+
+        stage('DEV:Deploy') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        echo 'Dev deploy'
+                        deployECRImage(env.WORKSPACE, env.ENV_DEV, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, env.DEFAULT_TASK_NUMBER_DEV)
+                    }
+                }
+            }
+        }
+
+        stage('Stash Robot Scripts') {
+            when {
+                expression {
+                    return params.RUN_REGRESSION || params.DEPLOY_TO_TEST || params.DEPLOY_TO_PERF || params.DEPLOY_TO_STAGING
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        def regTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR]
+                        def robotTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_DIR]
+                        //support backward compatibility
+                        def testDir = robotTestDirPath ? robotTestDirPath : regTestDirPath
+
+                        if(testDir) {
+                            try {
+                                stash name: "robot-scripts", includes: "${testDir}/**"
+                            } catch (Exception e) {
+                                currentBuild.result = 'FAILURE'
+                                throw error("Missing/wrong Regression test directory: ${testDir}")
+                            }
+                        } else {
+                            currentBuild.result = 'FAILURE'
+                            throw error("Unable to find 'robotTestDir' or 'regressionTestDir' in gradle.properties")
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('DEV:Regression') {
+            agent { label "regression" }
+            when {
+                expression {
+                    return params.RUN_REGRESSION || params.DEPLOY_TO_TEST
+                }
+            }
+            steps {
+                echo 'Running Regression Test'
+                dir(params.APPLICATION_NAME) {
+                    runRobotTest(env.ENV_DEV, APPLICATION_NAME, env.REGRESSION_SCRIPT_VALUE)
+                }
+            }
+        }
+
+        stage('TEST:Deploy') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_TEST
+                }
+            }
+            environment {
+                DEPLOYMENT_PROPS = ''
+            }
+            steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input message: 'Deploy to Test?'
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
+                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
+                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_TEST)
+
+                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
+                    }
+                }
+            }
+        }
+
+        stage('TEST:Sanity') {
+            agent { label "regression" }
+            when {
+                expression {
+                    return params.DEPLOY_TO_TEST
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    echo 'Running Sanity Test'
+                    runRobotTest(env.ENV_TEST, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
+                }
+            }
+        }
+
+        stage('Push ECR Non_prod Release') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_TEST
+                }
+            }
+            steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input message: 'Push ECR to Non_prod?'
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        def imageName = params.APPLICATION_NAME
+                        def repository = params.APPLICATION_NAME
+                        def nonProdEcrUrl = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def tag = USER_DEPLOYMENT_VERSION_CHOICE
+                        String releaseTag = tag.replaceAll('-.*$', '')
+                        println(releaseTag)
+
+                        sh "docker pull ${nonProdEcrUrl}/${imageName}:${tag}"
+
+                        boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, NON_PROD_REGISTRY_ID, repository, releaseTag)
+                        println('ecrImageExist: ' + ecrImageExist)
+                        if (ecrImageExist) {
+                            error("Docker image ${imageName} with ${tag} already exist in non-prod ECR registry ${nonProdEcrUrl}")
+                        }
+
+                        sh "docker tag ${nonProdEcrUrl}/${imageName}:${tag} ${nonProdEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker push ${nonProdEcrUrl}/${imageName}:${releaseTag}"
+                    }
+                }
+            }
+        }
+
+        stage('Git Tag') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_TEST
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    withCredentials([usernamePassword(credentialsId: env.GIT_CREDENTIALSID, passwordVariable: 'GIT_PASSWORD', usernameVariable: 'GIT_USERNAME')]) {
+                        script {
+                            sh('git config user.email bpg-pipeline-cwt@carlsonwagonlit.com')
+                            sh('git config user.name bpg-pipeline')
+
+                            echo "USER_DEPLOYMENT_VERSION_CHOICE: ${USER_DEPLOYMENT_VERSION_CHOICE}"
+
+                            def userDeploymentVersionChoice = "${USER_DEPLOYMENT_VERSION_CHOICE}"
+                            def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
+
+                            sh("git tag ${releaseVersion} -f")
+                            sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('PERF:Deploy') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_PERF
+                }
+            }
+            steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input message: 'Deploy to Perf?'
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
+                        def releaseECRImageTags = removeSnapshots(ecrImageTags)
+                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
+                        deployECRImage(env.WORKSPACE, env.ENV_PERF, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_PERF)
+                    }
+                }
+            }
+        }
+
+        stage('STAGING:Deploy') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_STAGING
+                }
+            }
+            steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input message: 'Deploy to Staging?'
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
+                        def releaseECRImageTags = removeSnapshots(ecrImageTags)
+
+                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
+                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_STAGING)
+
+                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
+                    }
+                }
+            }
+        }
+
+        stage('STAGING:Sanity') {
+            agent { label "regression" }
+            when {
+                expression {
+                    return params.DEPLOY_TO_STAGING
+                }
+            }
+            steps {
+                echo 'Running Sanity Test'
+                dir(params.APPLICATION_NAME) {
+                    runRobotTest(env.ENV_STAGING, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
+                }
+            }
+        }
+
+        stage('Push ECR Prod Release') {
+            environment {
+                AWS_PROD_ROLE = credentials('aws-prod-role')
+            }
+            when {
+                expression {
+                    return params.DEPLOY_TO_STAGING
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    script {
+
+                        def imageName = params.APPLICATION_NAME
+                        def repository = params.APPLICATION_NAME
+                        def nonProdEcrUrl = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def prodEcrUrl = env.PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def tag = USER_DEPLOYMENT_VERSION_CHOICE
+                        def releaseTag = tag.replaceAll('-.*$', '')
+
+                        sh "docker pull ${nonProdEcrUrl}/${imageName}:${tag}"
+
+                        assumeProdRole()
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
+
+                        sh "docker tag ${nonProdEcrUrl}/${imageName}:${tag} ${prodEcrUrl}/${imageName}:${releaseTag}"
+
+                        boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, PROD_REGISTRY_ID, repository, releaseTag)
+                        println('ecrImageExist: ' + ecrImageExist)
+                        if (ecrImageExist) {
+                            error("Docker image ${imageName} with ${tag} already exist in prod ECR registry ${prodEcrUrl}")
+                        }
+
+                        sh "docker push ${prodEcrUrl}/${imageName}:${releaseTag}"
+                        unsetProdRoleVars()
+                    }
+                }
+            }
+        }
+
+        stage('PROD:Deploy') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_PROD
+                }
+            }
+            environment {
+                AWS_PROD_ROLE = credentials('aws-prod-role')
+            }
+            steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input message: 'Deploy to Prod?'
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        assumeProdRole()
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
+                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.PROD_REGISTRY_ID, env.AWS_REGION)
+                        def releaseECRImageTags = removeSnapshots(ecrImageTags)
+                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
+                        deployECRImage(env.WORKSPACE, ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_PROD)
+                        unsetProdRoleVars()
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "Wipe the workspace!"
+            junit testResults: 'build/test-results/test/*.xml,**/build/test-results/test/*.xml,**/target/surefire-reports/*.xml', allowEmptyResults: true
+            cleanWs()
+        }
+        success {
+            echo "success!"
+        }
+        failure {
+            echo "failure!"
+        }
+    }
+}
+
+def deployECRImage(String workspace, String currEnv, String registryId, String ecrHostName, String awsRegion, String sourceBranch, String deploymentTimeout, userDefinedVersionDeployment = null, defaultDeploymentCount) {
+    echo 'Deploying to ' + currEnv
+    def appName = params.APPLICATION_NAME
+    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + "_" + sourceBranch
+
+    println 'workspace: ' + workspace
+    println 'tagVersion: ' + tagVersion
+
+    def deploymentProps = loadProperties(workspace + '/application-build/deployment-configurations/' + appName, env.DEPLOYMENT_PROPERTIES_FILE)
+    def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
+    def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
+    def targetGroup = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
+    def contextPath = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] : ''
+    def cpuShares = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES}.${currEnv}"] ?: env.DEFAULT_CONTAINER_CPU_SHARES
+    def memLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_LIMIT
+    def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
+    def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
+
+    def awsEnv = 'non-prod'
+    if (currEnv == 'prod') {
+        awsEnv = 'prod'
+    }
+    def infrastructureProps = loadProperties(workspace + '/application-build/', env.INFRASTRUCTURE_PROPERTIES_FILE)
+
+    def jaegerCollectorHosts = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR}.${awsEnv}"]
+    def fluentdPrimaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR}.${awsEnv}"]
+    def fluentdPrimaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR}.${awsEnv}"]
+    def fluentdSecondaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR}.${awsEnv}"]
+    def fluentdSecondaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR}.${awsEnv}"]
+
+    // Special case of Zookeeper & Kafka for PERF ENV
+    if (currEnv == 'perf') {
+        awsEnv = 'perf'
+    }
+    // -- END
+    def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${awsEnv}"]
+    def zookeeperHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}2.${awsEnv}"]
+    def zookeeperHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}3.${awsEnv}"]
+    def kafkaHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}1.${awsEnv}"]
+    def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${awsEnv}"]
+    def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
+
+    script {
+        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
+        def cluster = resolveClusterName(appName, currEnv, deploymentProps)
+
+        println('cluster: ' + cluster)
+
+        def dockerComposeFile = "${envPrefix}${appName}.yml"
+        def awsLogGroup = "${envPrefix}${appName}"
+
+        def applicationName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
+
+        echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
+        sh 'cat ' + workspace + '/application-build/docker_compose_v2.yml | ' +
+                'sed "s|\\$ENVIRONMENT|' + currEnv + '|g;' +
+                's|\\$APPLICATION_NAME|' + applicationName + '|g;' +
+                's|\\$REGISTRY_ID|' + registryId + '|g;' +
+                's|\\$ECR_HOST|' + ecrHostName + '|g;' +
+                's|\\$TAG_VERSION|' + tagVersion + '|g;' +
+                's|\\$AWS_REGION|' + awsRegion + '|g;' +
+                's|\\$AWS_LOG_GROUP|' + awsLogGroup + '|g;' +
+                's|\\$NON_SSL_PORT|' + port + '|g;' +
+                's|\\$SSL_PORT|' + sslPort + '|g;' +
+                's|\\$CPU_SHARES|' + cpuShares + '|g;' +
+                's|\\$MEM_LIMIT|' + memLimit + '|g;' +
+                's|\\$MEM_RESERVATION|' + memReservation + '|g;' +
+                's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
+                's|\\$ZOOKEEPER_2|' + zookeeperHost2 + '|g;' +
+                's|\\$ZOOKEEPER_3|' + zookeeperHost3 + '|g;' +
+                's|\\$KAFKA_1|' + kafkaHost1 + '|g;' +
+                's|\\$KAFKA_2|' + kafkaHost2 + '|g;' +
+                's|\\$KAFKA_3|' + kafkaHost3 + '|g;' +
+                's|\\$SERVICE_NAME|' + appName + '|g;' +
+                's|\\$JAVA_START_UP_ARGS|' + applicationStartUpArgs + '|g;' +
+                's|\\$JAEGER_COLLECTOR_HOSTS|' + jaegerCollectorHosts + '|g;' +
+                's|\\$FLUENTD_PRIMARY_HOST|' + fluentdPrimaryHost + '|g;' +
+                's|\\$FLUENTD_PRIMARY_PORT|' + fluentdPrimaryPort + '|g;' +
+                's|\\$FLUENTD_SECONDARY_HOST|' + fluentdSecondaryHost + '|g;' +
+                's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g" > ' + dockerComposeFile
+
+        sh 'cat ' + dockerComposeFile
+
+        def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster " + cluster + " --region " + awsRegion).trim()
+        def describeClustersJSON = convertToJSON(describeClustersRS)
+        def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
+        def containerCount = registeredContainerCount
+        println("Current container count is " + containerCount)
+        if (containerCount < 1) {
+            error("Build failed because there's no container instance to deploy to")
+        }
+
+        def desiredRunningCount = getDesiredRunningCount(cluster, appName, awsRegion)
+
+        // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
+        def deploymentMinHealthyPercent = desiredRunningCount > 1 ? "50" : DEPLOYMENT_MIN_PERCENT
+
+        def ecsParamsFile = "${envPrefix}${appName}-ecs-params.yml"
+        def task_mem_limit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
+        sh 'cat ' + workspace + '/application-build/ecs-params.yml | ' +
+                'sed "s|\\$MEM_LIMIT|' + task_mem_limit + '|g;" > ' + ecsParamsFile
+
+        sh 'cat ' + ecsParamsFile
+
+        sh '/usr/local/bin/ecs-cli --version'
+
+        if (targetGroup) {
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+                    ' --ecs-params ' + ecsParamsFile +
+                    ' --region ' + awsRegion +
+                    ' --cluster ' + cluster +
+                    ' --project-name ' + applicationName +
+                    ' service up --target-group-arn ' + getTargetGroupARN(targetGroup, awsRegion) +
+                    ' --container-name ' + appName +
+                    ' --container-port ' + sslPort +
+                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
+                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
+                    ' --timeout ' + deploymentTimeout +
+                    ' --force-deployment --create-log-groups'
+        } else {
+            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+                    ' --ecs-params ' + ecsParamsFile +
+                    ' --region ' + awsRegion +
+                    ' --cluster ' + cluster +
+                    ' --project-name ' + applicationName +
+                    ' service up' +
+                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
+                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
+                    ' --timeout ' + deploymentTimeout +
+                    ' --force-deployment --create-log-groups'
+        }
+
+        def taskCount = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT}.${currEnv}"] ?: defaultDeploymentCount
+        scaleService(taskCount, desiredRunningCount, deploymentMinHealthyPercent, dockerComposeFile, ecsParamsFile, awsRegion, cluster, applicationName, deploymentTimeout)
+        if(!currEnv.equals('prod')) {
+            def host = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER}.${currEnv}"]
+            verifyDeployment(contextPath, host)
+        }
+    }
+}
+
+def scaleService(taskCount, desiredRunningCount, deploymentMinHealthyPercent, dockerComposeFile, ecsParamsFile, awsRegion, cluster, applicationName, deploymentTimeout) {
+  int desiredTaskCount = taskCount
+  int currentRunningCount = desiredRunningCount
+
+  if (desiredTaskCount != currentRunningCount) {
+      if (desiredTaskCount == 1) {
+        println('setting deploymentMinHealthyPercent to 0 since taskCount is reduced to 1')
+        deploymentMinHealthyPercent = DEPLOYMENT_MIN_PERCENT
+      }
+      sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
+              ' --ecs-params ' + ecsParamsFile +
+              ' --region ' + awsRegion +
+              ' --cluster ' + cluster +
+              ' --project-name ' + applicationName +
+              ' service scale ' + desiredTaskCount +
+              ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
+              ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
+              ' --timeout ' + deploymentTimeout
+  }
+}
+
+def resolveClusterName(app, env, props) {
+    def clusterName
+    if (app.equals(KAFKA_QA_TOOL)) {
+        if (!env.equals(ENV_PROD)) {
+            clusterName = props["${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}.${ENV_NON_PROD}"]
+            println('QATOOL non-prod: ' + clusterName)
+        } else {
+            clusterName = props["${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}.${ENV_PROD}"]
+            println('QATOOL prod: ' + clusterName)
+        }
+    } else {
+        def envPrefix = !env.equals(ENV_PROD) ? "${env}-" : ""
+        clusterName = envPrefix + props["${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}"]
+    }
+    return clusterName
+}
+
+def assumeProdRole() {
+    script {
+        echo "Configuring Production user"
+        def awsRawResponse = sh(returnStdout: true, script: "aws sts assume-role --role-arn $AWS_PROD_ROLE --role-session-name $APPLICATION_NAME").trim()
+        def awsResponse = convertToJSON(awsRawResponse)
+        env.AWS_SECRET_ACCESS_KEY = awsResponse.Credentials.SecretAccessKey
+        env.AWS_ACCESS_KEY_ID = awsResponse.Credentials.AccessKeyId
+        env.AWS_SESSION_TOKEN = awsResponse.Credentials.SessionToken
+    }
+
+    sh """
+        export AWS_SECRET_ACCESS_KEY=${env.AWS_SECRET_ACCESS_KEY}
+        export AWS_ACCESS_KEY_ID=${env.AWS_ACCESS_KEY_ID}
+        export AWS_SESSION_TOKEN=${env.AWS_SESSION_TOKEN}
+    """
+}
+
+def loadProperties(String path, String file) {
+    def file_path = sh(returnStdout: true, script: "find " + path + " -name '" + file + "' | sed 's#^./##'").trim()
+    def props = readProperties file: "${file_path}"
+
+    return props
+}
+
+def runRobotTest(currEnv, appName, tagName) {
+    def passKey = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY]
+    def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
+    def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
+
+    script {
+        unstash "robot-scripts"
+
+        def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
+        def emailBody = ''
+        try {
+            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
+        } catch (Exception error) {
+            emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
+            if (currentBuild.result == 'UNSTABLE')
+                currentBuild.result = 'FAILURE'
+            throw error
+        } finally {
+            step([$class           : 'RobotPublisher',
+                  passThreshold    : 100,
+                  unstableThreshold: 100,
+                  logFileName      : 'log.html',
+                  outputPath       : '',
+                  outputFileName   : 'output.xml',
+                  reportFileName   : 'report.html',
+                  otherFiles       : ''])
+
+            emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
+            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, ' + mailReceipients, subject: emailSubject, body: emailBody)
+        }
+    }
+}
+
+def getECRImageTags(String repoName, String registryId, String awsRegion) {
+    def ecrImages = ""
+    def nextTokenAvailable = true
+    def nextToken = ""
+    def ecrImagesRawResponse
+
+    while (nextTokenAvailable == true) {
+        if (nextToken.length() > 0) {
+            ecrImagesRawResponse = sh(returnStdout: true, script: "aws ecr list-images --registry-id ${registryId} --repository-name ${repoName} --region ${awsRegion} --filter tagStatus=TAGGED --max-items 100 --starting-token ${nextToken}")
+        } else {
+            ecrImagesRawResponse = sh(returnStdout: true, script: "aws ecr list-images --registry-id ${registryId} --repository-name ${repoName} --region ${awsRegion} --filter tagStatus=TAGGED --max-items 100")
+        }
+        def ecrImagesJson = convertToJSON(ecrImagesRawResponse)
+        ecrImagesJson.imageIds.each {
+            ecrImages += it.imageTag + "\n"
+        }
+        nextToken = ecrImagesJson.NextToken
+        nextTokenAvailable = (nextToken != null && nextToken.length() > 0)
+    }
+    println("Docker Tags available: " + ecrImages)
+    return ecrImages
+}
+
+def getUserDeploymentVersionInput(String ecrImageTags) {
+    def version = input message: 'Deployment from ECR image', ok: 'Deploy',
+            parameters: [choice(name: 'TAG_VERSION', choices: ecrImageTags, description: 'Choose an ECR Docker tag version to deploy')]
+    return version
+}
+
+def removeSnapshots(String tag) {
+    echo "Extracting release version from ${tag}"
+    def list = tag.tokenize()
+    def stringBuilder = new StringBuilder()
+
+    list.each { line ->
+        if (!line.toUpperCase().contains('SNAPSHOT')) {
+            stringBuilder.append(line + '\n')
+        }
+    }
+    return stringBuilder.toString()
+}
+
+def buildAndTagDockerImage(String imageName, String tag, String ecrURL, String gradleBuildFileDir) {
+    echo 'Preparing docker container...'
+    sh "docker build --no-cache --build-arg App_Name=${imageName} --build-arg App_Version=${tag} -t ${ecrURL}/${imageName}:${tag} ${gradleBuildFileDir}"
+}
+
+def isECRImageTagExist(String region, String registryId, String repository, String tag) {
+    def rawResponse = sh(returnStdout: true, script: "aws ecr describe-images --region ${region} --registry-id ${registryId} --repository-name=${repository} --no-paginate")
+    def response = convertToJSON(rawResponse)
+    def result = false
+
+    println('Looking for ' + tag)
+
+    response.imageDetails.each {
+        it.imageTags.each {
+            if (it.equals(tag)) {
+                println('Match ' + it)
+                result = true
+            }
+        }
+    }
+    echo "Result: " + result
+    return result
+}
+
+def unsetProdRoleVars() {
+    sh """
+        unset AWS_SECRET_ACCESS_KEY
+        unset AWS_ACCESS_KEY_ID
+        unset AWS_SESSION_TOKEN
+    """
+}
+
+def verifyDeployment(String contextPath, String host) {
+    def scheme = 'https'
+    def rawResponse
+    sleep(10)
+    try {
+        rawResponse = sh(returnStdout: true, script: "curl -k ${scheme}://${host}${contextPath}${env.HEALTH_CHECK_PATH}")
+        def jsonResponse = convertToJSON(rawResponse)
+        if(!jsonResponse.status.toString().equalsIgnoreCase("UP")) {
+            error "Service Not Healthy"
+        }
+    } catch (Exception e) {
+        echo "Not healthy: ${e}"
+        error "Service Not Healthy"
+    }
+    echo "Health check ${contextPath} instance(s) is UP"
+}
+
+def getDesiredRunningCount(String clusterName, String serviceName, String awsRegion) {
+  def describeServiceRS = sh(returnStdout: true, script: "aws ecs describe-services --cluster " + clusterName + " --service " + serviceName + " --region " + awsRegion).trim()
+  def describeServiceRSJson = convertToJSON(describeServiceRS)
+  def desiredRunningCount = describeServiceRSJson.services[0].desiredCount
+  println('desired running count for service ' + serviceName + ' is ' + desiredRunningCount)
+  return desiredRunningCount
+}
+
+def getTargetGroupARN(String targetGroupName, String awsRegion) {
+  def describeTargetGroupsRS = sh(returnStdout: true, script: "aws elbv2 describe-target-groups --names " + targetGroupName + " --region " + awsRegion).trim()
+  def describeTargetGroupsRSJson = convertToJSON(describeTargetGroupsRS)
+  def targetGroupARN = describeTargetGroupsRSJson.TargetGroups[0].TargetGroupArn
+  println('ARN for TargetGroup ' + targetGroupName + ' is ' + targetGroupARN)
+  return targetGroupARN
+}
+
+@NonCPS
+def convertToJSON(String response) {
+    return new JsonSlurperClassic().parseText(response)
+}

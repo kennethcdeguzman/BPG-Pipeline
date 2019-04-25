@@ -1,0 +1,33 @@
+version: '2'
+services:
+  $APPLICATION_NAME:
+    environment:
+      - ENV=$ENVIRONMENT
+      - PORT=$SSL_PORT
+      - SERVICE_NAME=$SERVICE_NAME
+      - JAEGER_COLLECTOR_HOSTS=$JAEGER_COLLECTOR_HOSTS
+      - FLUENTD_PRIMARY_HOST=$FLUENTD_PRIMARY_HOST
+      - FLUENTD_PRIMARY_PORT=$FLUENTD_PRIMARY_PORT
+      - FLUENTD_SECONDARY_HOST=$FLUENTD_SECONDARY_HOST
+      - FLUENTD_SECONDARY_PORT=$FLUENTD_SECONDARY_PORT
+      - JAVA_START_UP_ARGS=$JAVA_START_UP_ARGS
+    image: $REGISTRY_ID.$ECR_HOST/$APPLICATION_NAME:$TAG_VERSION
+    cpu_shares: $CPU_SHARES
+    mem_limit: $MEM_LIMIT
+    mem_reservation: $MEM_RESERVATION
+    extra_hosts:
+      - "zookeeper-1:$ZOOKEEPER_1"
+      - "zookeeper-2:$ZOOKEEPER_2"
+      - "zookeeper-3:$ZOOKEEPER_3"
+      - "kafka-1:$KAFKA_1"
+      - "kafka-2:$KAFKA_2"
+      - "kafka-3:$KAFKA_3"
+    ports:
+      - "$NON_SSL_PORT"
+      - "$SSL_PORT"
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /aws/ec2/$AWS_LOG_GROUP
+        awslogs-region: $AWS_REGION
+        awslogs-stream-prefix: $APPLICATION_NAME
