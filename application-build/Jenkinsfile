@@ -492,7 +492,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     println 'workspace: ' + workspace
     println 'tagVersion: ' + tagVersion
 
-    def deploymentProps = loadProperties(workspace + '/application-build/', env.DEPLOYMENT_PROPERTIES_FILE)
+    def deploymentProps = loadDeploymentProperties(workspace + '/application-build/', env.DEPLOYMENT_PROPERTIES_FILE)
     def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
     def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
     def targetGroup = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
@@ -501,20 +501,20 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def awsEnv = 'non-prod'
     if (currEnv == 'prod') {
         awsEnv = 'prod'
-    } 
+    }
     def infrastructureProps = loadProperties(workspace + '/application-build/', env.INFRASTRUCTURE_PROPERTIES_FILE)
-    
+
     def jaegerCollectorHosts = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR}.${awsEnv}"]
     def fluentdPrimaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR}.${awsEnv}"]
     def fluentdPrimaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR}.${awsEnv}"]
     def fluentdSecondaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR}.${awsEnv}"]
     def fluentdSecondaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR}.${awsEnv}"]
-    
+
     // Special case of Zookeeper & Kafka for PERF ENV
     if (currEnv == 'perf') {
         awsEnv = 'perf'
     }
-    // -- END    
+    // -- END
     def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${awsEnv}"]
     def zookeeperHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}2.${awsEnv}"]
     def zookeeperHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}3.${awsEnv}"]
@@ -651,6 +651,11 @@ def loadProperties(String path, String file) {
     def props = readProperties file: "${file_path}"
 
     return props
+}
+
+def loadDeploymentProperties(String path, String file) {
+  def props = readProperties file: "${path}" + "${file}"
+  return props
 }
 
 def runRobotTest(currEnv, appName, tagName) {

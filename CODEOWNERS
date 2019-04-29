@@ -1,0 +1,100 @@
+#Code Owners for each deployment conf folders
+
+##bpg-csp-webapp-template codeowners
+application-build/deployment-configurations/bpg-csp-webapp-template @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt
+
+##bpg-cbs-sabre-adapter codeowners
+application-build/deployment-configurations/bpg-cbs-sabre-adapter @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwtphani @cwttaraszyma
+
+##bpg-cbs-trip-history codeowners
+application-build/deployment-configurations/bpg-cbs-trip-history @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwtphani @PaulCabunilas @tom-cruz-cwt-bps @Ashraf2090
+
+##bpg-csp-amadeus-adapter codeowners
+application-build/deployment-configurations/bpg-csp-amadeus-adapter @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwtphani @cwttaraszyma
+
+##bpg-csp-booking-builder-amadeus codeowners
+application-build/deployment-configurations/bpg-csp-booking-builder-amadeus @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-booking-builder-sabre codeowners
+application-build/deployment-configurations/bpg-csp-booking-builder-sabre @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-booking-enricher-amadeus codeowners
+application-build/deployment-configurations/bpg-csp-booking-enricher-amadeus @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-booking-enricher-sabre codeowners
+application-build/deployment-configurations/bpg-csp-booking-enricher-sabre @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-cdr-retriever codeowners
+application-build/deployment-configurations/bpg-csp-cdr-retriever @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-change-promoter codeowners
+application-build/deployment-configurations/bpg-csp-change-promoter @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @jlivelo-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-comparator-tool codeowners
+application-build/deployment-configurations/bpg-csp-comparator-tool @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @JustinLuciano
+
+##bpg-csp-data-access-service codeowners
+application-build/deployment-configurations/bpg-csp-data-access-service @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-kafka-qa-tool codeowners
+application-build/deployment-configurations/bpg-csp-kafka-qa-tool @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @jlivelo-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-normalizer-rules-engine-account-number codeowners
+application-build/deployment-configurations/bpg-csp-normalizer-rules-engine-account-number @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-normalizer-rules-engine-accurate-fare codeowners
+application-build/deployment-configurations/bpg-csp-normalizer-rules-engine-accurate-fare @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-normalizer-rules-engine-email-address codeowners
+application-build/deployment-configurations/bpg-csp-normalizer-rules-engine-email-address @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-normalizer-rules-engine-hotel-booking-channel codeowners
+application-build/deployment-configurations/bpg-csp-normalizer-rules-engine-hotel-booking-channel @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-normalizer-rules-engine-lookup-data codeowners
+application-build/deployment-configurations/bpg-csp-normalizer-rules-engine-lookup-data @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-normalizer-rules-engine-system-pcc codeowners
+application-build/deployment-configurations/bpg-csp-normalizer-rules-engine-system-pcc @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-notification-manager-amadeus codeowners
+application-build/deployment-configurations/bpg-csp-notification-manager-amadeus @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-notification-manager-amadeus-data-api codeowners
+application-build/deployment-configurations/bpg-csp-notification-manager-amadeus-data-api @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-notification-manager-amadeus-message-listener codeowners
+application-build/deployment-configurations/bpg-csp-notification-manager-amadeus-message-listener @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-notification-manager-report-service codeowners
+application-build/deployment-configurations/bpg-csp-notification-manager-report-service @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-notification-manager-sabre codeowners
+application-build/deployment-configurations/bpg-csp-notification-manager-sabre @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-notification-manager-sabre-data-api codeowners
+application-build/deployment-configurations/bpg-csp-notification-manager-sabre-data-api @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-notification-manager-sabre-rs-api codeowners
+application-build/deployment-configurations/bpg-csp-notification-manager-sabre-rs-api @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-pnr-data-normalizer codeowners
+application-build/deployment-configurations/bpg-csp-pnr-data-normalizer @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel
+
+##bpg-csp-publisher codeowners
+application-build/deployment-configurations/bpg-csp-publisher @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @jlivelo-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt
+
+##bpg-csp-queue-manager-amadeus-consumer codeowners
+application-build/deployment-configurations/bpg-csp-queue-manager-amadeus-consumer @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @faustinepadit
+
+##bpg-csp-queue-manager-amadeus-fetcher codeowners
+application-build/deployment-configurations/bpg-csp-queue-manager-amadeus-fetcher @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @faustinepadit
+
+##bpg-csp-queue-manager-sabre-consumer codeowners
+application-build/deployment-configurations/bpg-csp-queue-manager-sabre-consumer @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @faustinepadit
+
+##bpg-csp-queue-manager-sabre-fetcher codeowners
+application-build/deployment-configurations/bpg-csp-queue-manager-sabre-fetcher @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @faustinepadit
+
+##reservation-transformer codeowners
+application-build/deployment-configurations/reservation-transformer @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt
