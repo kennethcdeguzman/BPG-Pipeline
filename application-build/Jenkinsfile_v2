@@ -606,6 +606,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         sh '/usr/local/bin/ecs-cli --version'
 
         if (targetGroup) {
+        	def elb = getElb(infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER}.${currEnv}"], awsRegion)
+        	createTargetGroupIfNonExisting(targetGroup, awsRegion, sslPort, "HTTPS", contextPath, elb)
             sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
                     ' --ecs-params ' + ecsParamsFile +
                     ' --region ' + awsRegion +
@@ -634,8 +636,9 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         def taskCount = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT}.${currEnv}"] ?: defaultDeploymentCount
         scaleService(taskCount, desiredRunningCount, deploymentMinHealthyPercent, dockerComposeFile, ecsParamsFile, awsRegion, cluster, applicationName, deploymentTimeout)
         if(!currEnv.equals('prod')) {
-            def host = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER}.${currEnv}"]
-            verifyDeployment(contextPath, host)
+        	def elb = getElb(infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER}.${currEnv}"], awsRegion)
+            def host = elb.DNSName
+            verifyDeployment(contextPath, host, cluster, awsRegion)
         }
     }
 }
@@ -809,21 +812,27 @@ def unsetProdRoleVars() {
     """
 }
 
-def verifyDeployment(String contextPath, String host) {
+def verifyDeployment(String contextPath, String host, String clusterName, String awsRegion) {
     def scheme = 'https'
-    def rawResponse
-    sleep(10)
-    try {
-        rawResponse = sh(returnStdout: true, script: "curl -k ${scheme}://${host}${contextPath}${env.HEALTH_CHECK_PATH}")
-        def jsonResponse = convertToJSON(rawResponse)
-        if(!jsonResponse.status.toString().equalsIgnoreCase("UP")) {
-            error "Service Not Healthy"
-        }
-    } catch (Exception e) {
-        echo "Not healthy: ${e}"
-        error "Service Not Healthy"
-    }
-    echo "Health check ${contextPath} instance(s) is UP"
+	def healthCheckUrl = "${scheme}://${host}${contextPath}${env.HEALTH_CHECK_PATH}"
+	timeout(time: 10, unit: 'MINUTES') {
+    	waitUntil {
+			script {
+				try {
+				    sh "/usr/local/bin/ecs-cli ps --region ${awsRegion} --cluster ${clusterName}  | head -n 6"
+					
+					def appInfo = sh(returnStdout: true, script: "curl -k ${healthCheckUrl}").trim()
+	        		println appInfo
+	        		return (!appInfo?.trim().contains("<h1>"))
+				} catch(all) {
+			        sleep 10
+			        return false
+				}
+			}
+		}
+	}
+
+    //echo "Health check ${contextPath} instance(s) is UP"
 }
 
 def getDesiredRunningCount(String clusterName, String serviceName, String awsRegion) {
@@ -840,6 +849,72 @@ def getTargetGroupARN(String targetGroupName, String awsRegion) {
   def targetGroupARN = describeTargetGroupsRSJson.TargetGroups[0].TargetGroupArn
   println('ARN for TargetGroup ' + targetGroupName + ' is ' + targetGroupARN)
   return targetGroupARN
+}
+
+def createTargetGroupIfNonExisting(targetGroupName, awsRegion, sslPort, protocol, contextPath, elb) {
+  def targetGroupARN
+  try {
+  	targetGroupARN = getTargetGroupARN(targetGroupName, awsRegion)
+  } catch(all) {
+	def createTargetGroupRS = sh(returnStdout: true, script: "aws elbv2 create-target-group --name " + targetGroupName + " --region " + awsRegion + " --protocol " + protocol + " --port " + sslPort + " --vpc-id " + elb.VpcId).trim()
+	def createTargetGroupRSJson = convertToJSON(createTargetGroupRS)
+	targetGroupARN = createTargetGroupRSJson.TargetGroups[0].TargetGroupArn
+  }
+  def healthCheckPath = contextPath + env.HEALTH_CHECK_PATH
+  sh(returnStdout: true, script: "aws elbv2 modify-target-group --target-group-arn " + targetGroupARN + " --health-check-protocol " + protocol + " --health-check-path '" + healthCheckPath + "' --region " + awsRegion)
+
+  updateListenerRules(elb, contextPath, targetGroupARN, awsRegion)
+}
+
+def getElb(elbName, awsRegion) {
+  def elbDescribeLoadBalancersJSON = convertToJSON(sh(returnStdout: true, script: "aws elbv2 describe-load-balancers --names " + elbName + " --region " + awsRegion).trim())
+  def elb = elbDescribeLoadBalancersJSON.LoadBalancers[0]
+  return elb
+}
+
+def updateListenerRules(elb, contextPath, targetGroupARN, awsRegion) {
+  // Get ELB Listener Information
+  def elbListenerArn = ""
+  def elbDescribeListenersJSON = convertToJSON(sh(returnStdout: true, script: "aws elbv2 describe-listeners --load-balancer-arn " + elb.LoadBalancerArn + " --region " + awsRegion).trim())
+  for (int i = 0; i < elbDescribeListenersJSON.Listeners.size(); i++) {
+	def elbListener = elbDescribeListenersJSON.Listeners[i]
+	elbListenerArn = elbListener.ListenerArn
+	println "Listener ARN = ${elbListenerArn}"
+    
+    // Create Listener Rule, if nonexistent
+    def ruleArn = ""
+	def describeRulesJSON = convertToJSON(sh(returnStdout: true, script: "aws elbv2 describe-rules --listener-arn " + elbListenerArn + " --region " + awsRegion))
+	def ruleExists = false
+	def maxPriority = 0
+	for (int k = 0; k < describeRulesJSON.Rules.size(); k++) {
+		def rule = describeRulesJSON.Rules[k]
+		def action = rule.Actions[0]
+		def currentPriority = rule.Priority
+		if(!"default".equals(currentPriority)) {
+		    def intPriority = currentPriority.toInteger()
+		    if(intPriority > maxPriority) {
+				maxPriority = intPriority
+			}
+		}
+
+		def actionTargetGroupArn = action.TargetGroupArn
+		if(actionTargetGroupArn == targetGroupARN) {
+			ruleArn = rule.RuleArn
+		    ruleExists = true
+		    break
+		}
+	}
+	if(!ruleExists) {
+		def listenerPattern = contextPath + "/*"
+    	
+    	def priority = maxPriority + 1;
+    	println "Creating Rule with Priority ${priority}"
+    	def createRuleJSON = convertToJSON(sh(returnStdout: true, script: "aws elbv2 create-rule --listener-arn " + elbListenerArn + " --region " + awsRegion + " --priority " + priority + " --conditions Field=path-pattern,Values='" + listenerPattern + "' --actions Type=forward,TargetGroupArn=" + targetGroupARN))
+		def createRule = createRuleJSON.Rules[0]
+		ruleArn = createRule.RuleArn
+	}
+	println "Rule ARN = ${ruleArn}"
+  }
 }
 
 @NonCPS
