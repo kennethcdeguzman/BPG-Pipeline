@@ -813,15 +813,15 @@ def verifyDeployment(String contextPath, String host) {
     def scheme = 'https'
     def rawResponse
     sleep(10)
-    try {
-        rawResponse = sh(returnStdout: true, script: "curl -k ${scheme}://${host}${contextPath}${env.HEALTH_CHECK_PATH}")
-        def jsonResponse = convertToJSON(rawResponse)
-        if(!jsonResponse.status.toString().equalsIgnoreCase("UP")) {
-            error "Service Not Healthy"
+    timeout(time: 2, unit: 'MINUTES') {
+        script {
+            waitUntil {
+                script {
+                    def healthCheckRS = sh(returnStdout: true, script: "curl -k ${scheme}://${host}${contextPath}${env.HEALTH_CHECK_PATH} -H 'Cache-Control: no-cache' -H 'Content-Type: application/json' -I -s -k |  cut -d\$' ' -f2 | head -n 1").trim()
+                    return (healthCheckRS == '200')
+                }
+            }
         }
-    } catch (Exception e) {
-        echo "Not healthy: ${e}"
-        error "Service Not Healthy"
     }
     echo "Health check ${contextPath} instance(s) is UP"
 }
