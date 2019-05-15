@@ -18,6 +18,20 @@
 - (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable.
 
 
+## [3.2.0] - 2019-May-15
+### Added
+- Project-level configuration for main module and artifact build directory, for better support for multi-module projects.
+
+
+## [3.1.0] - 2019-May-8
+### Added
+- Create Target Group and Listener Rules if Target Group Does Not Exist
+- Added Deployment Configuration for AMS Services
+
+### Changed
+- Updated logic for validating deployments. Now considers non-html response for health check as successful deployment.
+- Content of infrastructure.properties was changed to contain only elb name instead of arn
+
 ## [3.0.1] - 2019-May-2
 ### Changed
 - Optimized Fluentd configurations  
