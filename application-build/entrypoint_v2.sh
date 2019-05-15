@@ -13,4 +13,4 @@ nohup fluentd -c /fluentd/etc/fluent.conf -vv &
 
 nohup /go/bin/agent-linux --collector.host-port ${JAEGER_COLLECTOR_HOSTS} --discovery.conn-check-timeout 20000ms &
 
-/usr/bin/java -jar ${SERVICE_NAME}.jar --spring.profiles.active=${ENV} --server.port=${PORT} ${JAVA_START_UP_ARGS}
+/usr/bin/java -jar ${ARTIFACT_NAME}.jar --spring.profiles.active=${ENV} --server.port=${PORT} ${JAVA_START_UP_ARGS}
