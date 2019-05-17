@@ -1,14 +1,9 @@
 <configuration>
     <property name="prettyPrint" value="false" />
-    <springProperty scope="context" name="maskEnabled"
-		source="logging.format.mask" defaultValue="false" />
-	<springProperty scope="context" name="patternsToMask"
-		source="logging.format.patternsToMask" />
+    
 
     <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
-        <layout class="com.cwt.bpg.csp.logback.JsonMaskedLayout">
-			<maskEnabled>${maskEnabled}</maskEnabled>
-			<patternsToMask>${patternsToMask}</patternsToMask>
+        <layout class="ch.qos.logback.contrib.json.classic.JsonLayout">
             <jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
                 <prettyPrint>${prettyPrint}</prettyPrint>
             </jsonFormatter>
@@ -33,9 +28,7 @@
         <appender name="FILE_APPENDER" class="ch.qos.logback.core.rolling.RollingFileAppender">
             <file>${logfile}.log</file>
 
-            <layout class="com.cwt.bpg.csp.logback.JsonMaskedLayout">
-				<maskEnabled>${maskEnabled}</maskEnabled>
-				<patternsToMask>${patternsToMask}</patternsToMask>
+            <layout class="ch.qos.logback.contrib.json.classic.JsonLayout">
                 <jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
                     <prettyPrint>${prettyPrint}</prettyPrint>
                 </jsonFormatter>
