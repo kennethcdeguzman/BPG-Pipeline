@@ -12,6 +12,8 @@ COPY fluent.conf /fluentd/etc/fluent.conf
 
 COPY logback-spring.xml /opt/services/lib/
 
+COPY logback-spring-masked.xml /opt/services/lib/
+
 COPY build/libs/$App_Name-$App_Version.jar /opt/services/lib/
 
 WORKDIR /opt/services/lib/
