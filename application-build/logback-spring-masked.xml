@@ -32,18 +32,17 @@
         <property name="archivedLogfile" value="/app/log/archived/$logfile" />
         <appender name="FILE_APPENDER" class="ch.qos.logback.core.rolling.RollingFileAppender">
             <file>${logfile}.log</file>
-			<encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
-				<layout class="com.cwt.bpg.csp.logback.JsonMaskedLayout">
-					<maskEnabled>${maskEnabled}</maskEnabled>
-					<patternsToMask>${patternsToMask}</patternsToMask>
-					<jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
-						<prettyPrint>${prettyPrint}</prettyPrint>
-					</jsonFormatter>
-					<timestampFormat>yyyy-MM-dd'T'HH:mm:ss.SSS</timestampFormat>
-					<includeContextName>false</includeContextName>
-					<appendLineSeparator>true</appendLineSeparator>
-				</layout>
-			</encoder>
+			<layout class="com.cwt.bpg.csp.logback.JsonMaskedLayout">
+				<maskEnabled>${maskEnabled}</maskEnabled>
+				<patternsToMask>${patternsToMask}</patternsToMask>
+				<jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
+					<prettyPrint>${prettyPrint}</prettyPrint>
+				</jsonFormatter>
+				<timestampFormat>yyyy-MM-dd'T'HH:mm:ss.SSS</timestampFormat>
+				<includeContextName>false</includeContextName>
+				<appendLineSeparator>true</appendLineSeparator>
+			</layout>
+
             <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
                 <!-- rollover daily & on size -->
                 <maxFileSize>10MB</maxFileSize>
