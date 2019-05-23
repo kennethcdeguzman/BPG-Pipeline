@@ -51,6 +51,7 @@ pipeline {
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT = 'containerPort'
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT = 'containerSSLPort'
         DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP = 'targetGroup'
+		DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS = 'applicationStartUpArgs'
 
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
         INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
@@ -64,6 +65,8 @@ pipeline {
         INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.primaryPort'
         INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryHost'
         INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryPort'
+		
+		DEFAULT_APP_START_UP_ARGS = '--logging.config=/opt/services/lib/logback-spring.xml'
     }
 
     options {
@@ -134,7 +137,7 @@ pipeline {
                         sh 'cat ' + env.WORKSPACE + '/application-build/fluent.conf | sed "s|\\$match_pattern|' + appName + '|g;" > ' + buildDir + '/fluent.conf'
                         sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint.sh ' + buildDir + '/'
                         sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring.xml'
-
+						sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
                         sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile | sed "s|\\$App_Name|' + appName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
                         sh 'cat ' + buildDir + '/Dockerfile'
                         dir(buildDir) {
@@ -497,7 +500,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
     def targetGroup = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
     def contextPath = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ? deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] : ''
-
+	def applicationStartUpArgs = deploymentProps["${appName}.${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
+	
     def awsEnv = 'non-prod'
     if (currEnv == 'prod') {
         awsEnv = 'prod'
@@ -552,6 +556,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$kafka2|' + kafkaHost2 + '|g;' +
                 's|\\$kafka3|' + kafkaHost3 + '|g;' +
                 's|\\$SERVICE_NAME|' + appName + '|g;' +
+				's|\\$JAVA_START_UP_ARGS|' + applicationStartUpArgs + '|g;' +
                 's|\\$jaegerCollectorHosts|' + jaegerCollectorHosts + '|g;' +
                 's|\\$fluentdPrimaryHost|' + fluentdPrimaryHost + '|g;' +
                 's|\\$fluentdPrimaryPort|' + fluentdPrimaryPort + '|g;' +

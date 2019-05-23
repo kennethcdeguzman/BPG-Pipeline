@@ -11,6 +11,7 @@ services:
       - FLUENTD_SECONDARY_HOST=$fluentdSecondaryHost
       - FLUENTD_SECONDARY_PORT=$fluentdSecondaryPort
       - RUBY_GC_HEAP_OLDOBJECT_LIMIT_FACTOR=0.9
+      - JAVA_START_UP_ARGS=$JAVA_START_UP_ARGS
     image: $REGISTRY_ID.$ECR_HOST/$APPLICATION_NAME:$TAG_VERSION
     cpu_shares: $cpu
     mem_limit: $mem
