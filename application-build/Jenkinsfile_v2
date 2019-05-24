@@ -599,7 +599,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
             error("Build failed because there's no container instance to deploy to")
         }
 
-        def desiredRunningCount = getDesiredRunningCount(cluster, appName, awsRegion)
+        def desiredRunningCount = getDesiredRunningCount(cluster, appName, awsRegion, (currEnv.equals('prod') || currEnv.equals('staging') ? 2 : 1))
 
         // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
         def deploymentMinHealthyPercent = desiredRunningCount > 1 ? "50" : DEPLOYMENT_MIN_PERCENT
@@ -843,10 +843,13 @@ def verifyDeployment(String contextPath, String host, String clusterName, String
     //echo "Health check ${contextPath} instance(s) is UP"
 }
 
-def getDesiredRunningCount(String clusterName, String serviceName, String awsRegion) {
+def getDesiredRunningCount(String clusterName, String serviceName, String awsRegion, defaultCount) {
   def describeServiceRS = sh(returnStdout: true, script: "aws ecs describe-services --cluster " + clusterName + " --service " + serviceName + " --region " + awsRegion).trim()
   def describeServiceRSJson = convertToJSON(describeServiceRS)
-  def desiredRunningCount = describeServiceRSJson.services[0].desiredCount
+  def desiredRunningCount = defaultCount
+  if(describeServiceRSJson.services[0]) {
+  	desiredRunningCount = describeServiceRSJson.services[0].desiredCount
+  }
   println('desired running count for service ' + serviceName + ' is ' + desiredRunningCount)
   return desiredRunningCount
 }

@@ -18,6 +18,11 @@
 - (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable.
 
 
+## [3.2.1] - 2019-May-17
+### Added
+- Null check when getting desired count on non-existing service. Defaulted desired count to 1 for dev and test, and 2 for staging and prod.
+
+
 ## [3.2.0] - 2019-May-15
 ### Added
 - Project-level configuration for main module and artifact build directory, for better support for multi-module projects.
