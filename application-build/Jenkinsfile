@@ -91,6 +91,7 @@ pipeline {
         stage('Declarative: Checkout SCM - Service') {
             steps {
                 script {
+                    sh "rm -rf ./$params.APPLICATION_NAME"
                     sh "mkdir $params.APPLICATION_NAME"
                 }
                 dir(params.APPLICATION_NAME) {
