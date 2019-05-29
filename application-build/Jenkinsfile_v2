@@ -170,7 +170,7 @@ pipeline {
                             } else if (params.APPLICATION_NAME.equals(env.COMPARATOR)) {
                                 sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                             } else {
-                                sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+                            	sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} " + getNexusCommand()
                             }
                             // sh "ls build/libs"
                         }
@@ -946,6 +946,19 @@ def getArtifactBuildDir(String defaultDir) {
 		artifactBuildDir = defaultDir
 	}
 	return artifactBuildDir
+}
+
+def getNexusCommand() {
+	def retVal = ""
+	if(isMavenPublish()) {
+	    retVal = "publish"
+	}
+	return retVal
+}
+
+def isMavenPublish() {
+	def tasks = sh(returnStdout: true, script: "./gradlew tasks --console=plain | grep publish | cat").trim()
+	return (tasks?.trim())
 }
 
 @NonCPS
