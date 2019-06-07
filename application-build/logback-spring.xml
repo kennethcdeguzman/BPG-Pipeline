@@ -25,9 +25,17 @@
     <springProfile name="!local">
         <property name="logfile" value="/app/log/$logfile" />
         <property name="archivedLogfile" value="/app/log/archived/$logfile" />
+        <property name="s3logfile" value="/app/log/s3/$logfile" />
+        <property name="archiveds3Logfile" value="/app/log/s3/archived/$logfile" />
         <appender name="FILE_APPENDER" class="ch.qos.logback.core.rolling.RollingFileAppender">
             <file>${logfile}.log</file>
-
+            <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+                <evaluator>
+                    <expression>return (message.contains("Incoming payload:"));</expression>
+                </evaluator>
+                <OnMismatch>ACCEPT</OnMismatch>
+                <OnMatch>DENY</OnMatch>
+            </filter>
             <layout class="ch.qos.logback.contrib.json.classic.JsonLayout">
                 <jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
                     <prettyPrint>${prettyPrint}</prettyPrint>
@@ -47,14 +55,53 @@
                 <totalSizeCap>30MB</totalSizeCap>
             </rollingPolicy>
         </appender>
+
+        <appender name="S3_FILE_APPENDER" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+                <evaluator>
+                    <expression>return (message.contains("Incoming payload:"));</expression>
+                </evaluator>
+                <OnMismatch>DENY</OnMismatch>
+                <OnMatch>ACCEPT</OnMatch>
+            </filter>
+            <file>${s3logfile}.log</file>
+            <layout class="ch.qos.logback.contrib.json.classic.JsonLayout">
+                <jsonFormatter class="ch.qos.logback.contrib.jackson.JacksonJsonFormatter">
+                    <prettyPrint>${prettyPrint}</prettyPrint>
+                </jsonFormatter>
+                <timestampFormat>yyyy-MM-dd'T'HH:mm:ss.SSS</timestampFormat>
+                <includeContextName>false</includeContextName>
+                <appendLineSeparator>true</appendLineSeparator>
+            </layout>
+
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <!-- rollover daily & on size -->
+                <maxFileSize>10MB</maxFileSize>
+                <fileNamePattern>
+                    ${archiveds3Logfile}_%d{dd-MM-yyyy}_%i.log
+                </fileNamePattern>
+                <maxHistory>3</maxHistory>
+                <totalSizeCap>30MB</totalSizeCap>
+            </rollingPolicy>
+        </appender>
+
         <appender name="ASYNC_FILE_APPENDER" class="ch.qos.logback.classic.AsyncAppender">
             <queueSize>1000000</queueSize>
             <discardingThreshold>0</discardingThreshold>
             <appender-ref ref="FILE_APPENDER" />
         </appender>
+
+        <appender name="ASYNC_S3_FILE_APPENDER" class="ch.qos.logback.classic.AsyncAppender">
+            <queueSize>1000000</queueSize>
+            <discardingThreshold>0</discardingThreshold>
+            <appender-ref ref="S3_FILE_APPENDER" />
+        </appender>
+
         <root level="info">
             <appender-ref ref="ASYNC" />
             <appender-ref ref="ASYNC_FILE_APPENDER" />
+            <appender-ref ref="ASYNC_S3_FILE_APPENDER" />
         </root>
+
     </springProfile>
 </configuration>

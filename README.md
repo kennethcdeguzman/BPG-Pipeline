@@ -17,6 +17,13 @@
 - (internal) Renamed **Dockerfile** to **springBoot_Dockerfile**
 - (internal) load **gradle.properties**, **deployment.properties** from bpg-pipelines & the using service during 2nd checkout and pre build stage. The loaded properties are combined(properties from **default.properties** are applied when necessary) in `DEPLOYMENT_PROPERTIES` environment variable.
 
+## [3.2.4] - 2019-June-7
+### Added S3 payload log storage
+- Require janino dependency in micro service: logbackJaninoVersion="3.0.1", compile 'org.codehaus.janino:janino:' + logbackJaninoVersion
+
+
+## [3.2.3] - 2019-June-6
+
 
 ## [3.2.2] - 2019-May-24
 ### Added
