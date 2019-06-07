@@ -4,6 +4,8 @@ set -e
 
 mkdir -p /app/log/
 mkdir -p /app/log/archived
+mkdir -p /app/log/s3
+mkdir -p /app/log/s3/archived
 
 chmod -R 777 /app/log
 
