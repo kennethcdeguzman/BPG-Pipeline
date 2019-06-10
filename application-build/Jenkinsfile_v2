@@ -144,7 +144,7 @@ pipeline {
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
                         String appDirectory = getArtifactBuildDir('build/libs')
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${gitPointer}"
+                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() 
                         String artifactName = getArtifactName(appName)
                         
                         echo 'applicationName : ' + appName
@@ -166,11 +166,9 @@ pipeline {
                             sh "./gradlew -version"
                             if (params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
                                 echo "bookingModelVersion: ${BOOKING_MODEL_VERSION}"
-                                sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PbookingModelVersion=${BOOKING_MODEL_VERSION}"
-                            } else if (params.APPLICATION_NAME.equals(env.COMPARATOR)) {
-                                sh "./gradlew clean build --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+                                sh "./gradlew clean build " + getOptionalTasks() +  " --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PbookingModelVersion=${BOOKING_MODEL_VERSION}"
                             } else {
-                            	sh "./gradlew clean build --info sonarqube --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} " + getNexusCommand()
+                            	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                             }
                             // sh "ls build/libs"
                         }
@@ -192,10 +190,10 @@ pipeline {
                     script {
                         def imageName = params.APPLICATION_NAME
                         def gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        def tag = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + '_' + gitPointer
+                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         def ecrURL = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
 
-                        sh "docker push ${ecrURL}/${imageName}:${tag}"
+                        sh "docker push ${ecrURL}/${imageName}:${tagVersion}"
                     }
                 }
             }
@@ -948,16 +946,19 @@ def getArtifactBuildDir(String defaultDir) {
 	return artifactBuildDir
 }
 
-def getNexusCommand() {
+def getOptionalTasks() {
 	def retVal = ""
-	if(isMavenPublish()) {
-	    retVal = "publish"
+	if(doesTaskExists("publish")) {
+	    retVal += " publish"
 	}
+    if(doesTaskExists("sonarqube")) {
+        retVal += " sonarqube"
+    }
 	return retVal
 }
 
-def isMavenPublish() {
-	def tasks = sh(returnStdout: true, script: "./gradlew tasks --console=plain | grep publish | cat").trim()
+def doesTaskExists(String taskName) {
+	def tasks = sh(returnStdout: true, script: "./gradlew tasks --console=plain | grep -w ${taskName} | cat").trim()
 	return (tasks?.trim())
 }
 
