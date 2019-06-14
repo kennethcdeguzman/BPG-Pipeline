@@ -1,4 +1,4 @@
-FROM 379831576876.dkr.ecr.us-west-2.amazonaws.com/bpg-csp/docker-base-image:1.0
+FROM 061654913004.dkr.ecr.us-west-2.amazonaws.com/baseimage:v0.0.1
 
 ARG App_Name
 ARG App_Version

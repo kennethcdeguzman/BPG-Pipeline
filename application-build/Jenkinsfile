@@ -539,7 +539,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         def applicationName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
 
         echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
-        sh 'cat ' + workspace + '/application-build/docker_compose.yml | ' +
+        sh 'cat ' + workspace + '/application-build/docker_compose.json | ' +
                 'sed "s|\\$environment|' + currEnv + '|g;' +
                 's|\\$APPLICATION_NAME|' + applicationName + '|g;' +
                 's|\\$REGISTRY_ID|' + registryId + '|g;' +
@@ -579,42 +579,11 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
         def deploymentMinHealthyPercent = containerCount > 1 ? "50" : DEPLOYMENT_MIN_PERCENT
 
-        if (targetGroup) {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-                    ' --region ' + awsRegion +
-                    ' --cluster ' + cluster +
-                    ' --project-name ' + applicationName +
-                    ' service up --target-group-arn ' + targetGroup +
-                    ' --container-name ' + appName +
-                    ' --container-port ' + sslPort +
-                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
-                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
-                    ' --timeout ' + deploymentTimeout +
-                    ' --force-deployment --create-log-groups'
-        } else {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-                    ' --region ' + awsRegion +
-                    ' --cluster ' + cluster +
-                    ' --project-name ' + applicationName +
-                    ' service up' +
-                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
-                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
-                    ' --timeout ' + deploymentTimeout +
-                    ' --force-deployment --create-log-groups'
-        }
-
-        if (containerCount > 1) {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-                    ' --region ' + awsRegion +
-                    ' --cluster ' + cluster +
-                    ' --project-name ' + applicationName +
-                    ' service scale ' + containerCount +
-                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
-                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT
-        }
-        if(!currEnv.equals('prod')) {
-            verifyDeployment(cluster, sslPort, contextPath)
-        }
+        sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cli-input-json file://'+dockerComposeFile
+        sh '/usr/bin/aws ecs update-service --service ' + applicationName +
+                ' --cluster ' + cluster +
+                ' --region '+awsRegion+
+                ' --task-definition ' +envPrefix+ applicationName
     }
 }
 
@@ -769,47 +738,6 @@ def unsetProdRoleVars() {
         unset AWS_ACCESS_KEY_ID
         unset AWS_SESSION_TOKEN
     """
-}
-
-def verifyDeployment(String cluster, String port, String contextPath) {
-    def scheme = 'https'
-    def ipAddressList = getIpAddress("${env.ECS_MANAGE_EC2_INSTANCE_NAME_TAG_PREFIX} ${cluster}")
-
-    def ipAddressCtr = 0
-
-    while(ipAddressCtr < ipAddressList.size()) {
-        ipAddressCtr = 0
-        sleep(10)
-        ipAddressList.each {
-            def rawResponse
-            try {
-                rawResponse = sh(returnStdout: true, script: "curl -k ${scheme}://${it}:${port}${contextPath}${env.HEALTH_CHECK_PATH}")
-                def jsonResponse = convertToJSON(rawResponse)
-                if(jsonResponse.status.toString().equalsIgnoreCase("UP")) {
-                    ipAddressCtr++
-                }
-            } catch (Exception e) {
-                echo "Not healthy: ${e}"
-            }
-        }
-    }
-    echo "Health check ${ipAddressList.size()} instance(s) is UP"
-}
-
-def getIpAddress(String nameTagValue) {
-    echo "nameTagValue: ${nameTagValue}"
-    def rawResponse = sh(returnStdout: true, script: "aws ec2 describe-instances --filters 'Name=tag:Name,Values=${nameTagValue}' --region ${env.AWS_REGION}")
-    def jsonResponse = convertToJSON(rawResponse)
-
-    def ipAddressList = []
-    jsonResponse.Reservations.each {
-        it.Instances.each {
-            echo "instance: ${it}"
-            ipAddressList.add(it.PrivateIpAddress)
-        }
-    }
-    echo "ipAddressList: ${ipAddressList}"
-    return ipAddressList
 }
 
 @NonCPS
