@@ -546,10 +546,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$ECR_HOST|' + ecrHostName + '|g;' +
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
                 's|\\$AWS_REGION|' + awsRegion + '|g;' +
-                's|\\$AWS_LOG_GROUP|' + awsLogGroup + '|g;' +
                 's|\\$port|' + port + '|g;' +
                 's|\\$sslPort|' + sslPort + '|g;' +
-                's|\\$cpu|' + cpu + '|g;' +
                 's|\\$zookeeper1|' + zookeeperHost1 + '|g;' +
                 's|\\$zookeeper2|' + zookeeperHost2 + '|g;' +
                 's|\\$zookeeper3|' + zookeeperHost3 + '|g;' +
