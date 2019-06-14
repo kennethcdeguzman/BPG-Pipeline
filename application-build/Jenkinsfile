@@ -176,7 +176,7 @@ pipeline {
                         def imageName = params.APPLICATION_NAME
                         def gitPointer = GIT_POINTER.replaceAll("/", "\\-")
                         def tag = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + '_' + gitPointer
-                        def ecrURL = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def ecrURL = env.DEV_REGISTRY_ID + '.' + env.ECR_HOST
 
                         sh "docker push ${ecrURL}/${imageName}:${tag}"
                     }
@@ -299,12 +299,12 @@ pipeline {
                     script {
                         def imageName = params.APPLICATION_NAME
                         def repository = params.APPLICATION_NAME
-                        def nonProdEcrUrl = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def devEcrUrl = env.DEV_REGISTRY_ID + '.' + env.ECR_HOST
                         def tag = USER_DEPLOYMENT_VERSION_CHOICE
                         String releaseTag = tag.replaceAll('-.*$', '')
                         println(releaseTag)
 
-                        sh "docker pull ${nonProdEcrUrl}/${imageName}:${tag}"
+                        sh "docker pull ${devEcrUrl}/${imageName}:${tag}"
 
                         boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, NON_PROD_REGISTRY_ID, repository, releaseTag)
                         println('ecrImageExist: ' + ecrImageExist)
@@ -312,8 +312,8 @@ pipeline {
                             error("Docker image ${imageName} with ${tag} already exist in non-prod ECR registry ${nonProdEcrUrl}")
                         }
 
-                        sh "docker tag ${nonProdEcrUrl}/${imageName}:${tag} ${nonProdEcrUrl}/${imageName}:${releaseTag}"
-                        sh "docker push ${nonProdEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker tag ${devEcrUrl}/${imageName}:${tag} ${devEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker push ${devEcrUrl}/${imageName}:${releaseTag}"
                     }
                 }
             }
@@ -420,17 +420,17 @@ pipeline {
 
                         def imageName = params.APPLICATION_NAME
                         def repository = params.APPLICATION_NAME
-                        def nonProdEcrUrl = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def stagingEcrUrl = env.STAGING_REGISTRY_ID + '.' + env.ECR_HOST
                         def prodEcrUrl = env.PROD_REGISTRY_ID + '.' + env.ECR_HOST
                         def tag = USER_DEPLOYMENT_VERSION_CHOICE
                         def releaseTag = tag.replaceAll('-.*$', '')
 
-                        sh "docker pull ${nonProdEcrUrl}/${imageName}:${tag}"
+                        sh "docker pull ${stagingEcrUrl}/${imageName}:${tag}"
 
                         assumeProdRole()
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
 
-                        sh "docker tag ${nonProdEcrUrl}/${imageName}:${tag} ${prodEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker tag ${stagingEcrUrl}/${imageName}:${tag} ${prodEcrUrl}/${imageName}:${releaseTag}"
 
                         boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, PROD_REGISTRY_ID, repository, releaseTag)
                         println('ecrImageExist: ' + ecrImageExist)
