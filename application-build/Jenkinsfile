@@ -531,12 +531,10 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     script {
         def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
-        def cluster = resolveClusterName(appName, currEnv, deploymentProps)
+        def cluster = envPrefix + 'services'
 
         println('cluster: ' + cluster)
 
-        def dockerComposeFile = "${envPrefix}${appName}.yml"
-        def awsLogGroup = "${envPrefix}${appName}"
 
         def applicationName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
 
@@ -568,18 +566,6 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$mem|' + mem + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
-
-        def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster " + cluster + " --region " + awsRegion).trim()
-        def describeClustersJSON = convertToJSON(describeClustersRS)
-        def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
-        def containerCount = registeredContainerCount
-        println("Current container count is " + containerCount)
-        if (containerCount < 1) {
-            error("Build failed because there's no container instance to deploy to")
-        }
-
-        // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
-        def deploymentMinHealthyPercent = containerCount > 1 ? "50" : DEPLOYMENT_MIN_PERCENT
 
         sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cli-input-json file://'+dockerComposeFile
         sh '/usr/bin/aws ecs update-service --service ' + applicationName +
