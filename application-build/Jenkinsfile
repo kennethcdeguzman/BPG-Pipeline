@@ -17,8 +17,10 @@ pipeline {
         CWT_GIT_URL = "https://${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/"
         GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
         ECR_HOST = "dkr.ecr.us-west-2.amazonaws.com"
-        NON_PROD_REGISTRY_ID = '379831576876'
-        PROD_REGISTRY_ID = '704608996963'
+        DEV_REGISTRY_ID = '061654913004'
+        TEST_REGISTRY_ID = '061654913004'
+        STAGING_REGISTRY_ID = '319497233673'
+        PROD_REGISTRY_ID = '169046481431'
         AWS_REGION = 'us-west-2'
         HEALTH_CHECK_PATH = '/admin/health'
         ECS_MANAGE_EC2_INSTANCE_NAME_TAG_PREFIX = 'ECS Instance -'
@@ -155,7 +157,7 @@ pipeline {
                             }
                             sh "ls build/libs"
                         }
-                        def ecrURL = "${env.NON_PROD_REGISTRY_ID}.${ECR_HOST}"
+                        def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir)
                     }
                 }
