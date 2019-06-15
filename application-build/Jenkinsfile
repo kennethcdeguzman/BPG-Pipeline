@@ -539,7 +539,6 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
         def applicationName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
 
-        echo "CLUSTER_NAME: " + cluster + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
         sh 'cat ' + workspace + '/application-build/docker_compose.json | ' +
                 'sed "s|\\$environment|' + currEnv + '|g;' +
                 's|\\$APPLICATION_NAME|' + applicationName + '|g;' +
