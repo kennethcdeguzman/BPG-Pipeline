@@ -541,7 +541,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
         def dockerComposeFile = "${envPrefix}${appName}.json"
 
-        echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
+        echo "CLUSTER_NAME: " + cluster + ",  DOCKER_COMPOSE_FILE: " + dockerComposeFile
 
         sh 'cat ' + workspace + '/application-build/docker_compose.json | ' +
                 'sed "s|\\$environment|' + currEnv + '|g;' +
