@@ -545,7 +545,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
         sh 'cat ' + workspace + '/application-build/docker_compose.json | ' +
                 'sed "s|\\$environment|' + currEnv + '|g;' +
-                's|\\$APPLICATION_NAME|' + applicationName + '|g;' +
+                's|\\$APPLICATION_NAME|' + currEnv + applicationName + '|g;' +
                 's|\\$REGISTRY_ID|' + registryId + '|g;' +
                 's|\\$ECR_HOST|' + ecrHostName + '|g;' +
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
@@ -559,7 +559,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$kafka2|' + kafkaHost2 + '|g;' +
                 's|\\$kafka3|' + kafkaHost3 + '|g;' +
                 's|\\$SERVICE_NAME|' + appName + '|g;' +
-				's|\\$JAVA_START_UP_ARGS|' + applicationStartUpArgs + '|g;' +
+		's|\\$JAVA_START_UP_ARGS|' + applicationStartUpArgs + '|g;' +
                 's|\\$jaegerCollectorHosts|' + jaegerCollectorHosts + '|g;' +
                 's|\\$fluentdPrimaryHost|' + fluentdPrimaryHost + '|g;' +
                 's|\\$fluentdPrimaryPort|' + fluentdPrimaryPort + '|g;' +
