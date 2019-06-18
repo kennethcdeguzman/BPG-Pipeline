@@ -176,7 +176,7 @@ pipeline {
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
-                        sh "docker push ${ecrURL}/${imageName}:${tagVersion}"
+                        sh "docker push ${ecrURL}/${appName}:${tagVersion}"
                     }
                 }
             }
