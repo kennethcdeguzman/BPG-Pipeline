@@ -684,8 +684,8 @@ def runRobotTest(currEnv, appName, tagName) {
         } catch (Exception error) {
             emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
             if (currentBuild.result == 'UNSTABLE')
-                currentBuild.result = 'FAILURE'
-            throw error
+                currentBuild.result = 'SUCCESS'
+            error
         } finally {
             step([$class           : 'RobotPublisher',
                   passThreshold    : 100,
@@ -697,7 +697,7 @@ def runRobotTest(currEnv, appName, tagName) {
                   otherFiles       : ''])
 
             emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
-            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com, Lemuel.Nabong@carlsonwagonlit.com, ' + mailReceipients, subject: emailSubject, body: emailBody)
+            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com' + mailReceipients, subject: emailSubject, body: emailBody)
         }
     }
 }
