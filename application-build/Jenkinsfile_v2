@@ -644,7 +644,7 @@ def scaleService(taskCount, desiredRunningCount, deploymentMinHealthyPercent, do
 }
 
 
-def assumeRole(srting roleARN) {
+def assumeRole(String roleARN) {
     script {
         echo "Assuming Role"
         def awsRawResponse = sh(returnStdout: true, script: "aws sts assume-role --role-arn ${roleARN} --role-session-name $APPLICATION_NAME").trim()
