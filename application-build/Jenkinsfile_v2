@@ -176,6 +176,7 @@ pipeline {
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         sh "docker push ${ecrURL}/${appName}:${tagVersion}"
                     }
                 }
