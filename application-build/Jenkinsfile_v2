@@ -619,7 +619,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
         sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cli-input-json file://'+dockerComposeFile
 
-        sh '/usr/bin/aws ecs update-service --service ' + applicationName + ' --cluster ' + cluster + ' --region '+awsRegion+ ' --task-definition ' +envPrefix+ applicationName
+        sh '/usr/bin/aws ecs update-service --service ' + appName + ' --cluster ' + cluster + ' --region '+awsRegion+ ' --task-definition ' +envPrefix+ appName
     }
 }
 
