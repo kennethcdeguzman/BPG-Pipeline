@@ -341,6 +341,7 @@ pipeline {
                         sh "docker pull ${testEcrUrl}/${imageName}:${tag}"
 
                         assumeRole(env.AWS_STAGING_ROLE)
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, STAGING_REGISTRY_ID, repository, releaseTag)
                         println('ecrImageExist: ' + ecrImageExist)
                         if (ecrImageExist) {
@@ -397,6 +398,7 @@ pipeline {
                 dir(params.APPLICATION_NAME) {
                     script {
                         assumeRole(env.AWS_STAGING_ROLE)
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.STAGING_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
@@ -423,6 +425,7 @@ pipeline {
                 dir(params.APPLICATION_NAME) {
                     script {
                         assumeRole(env.AWS_STAGING_ROLE)
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.STAGING_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
 
