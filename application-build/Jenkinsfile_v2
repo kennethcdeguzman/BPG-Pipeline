@@ -17,8 +17,10 @@ pipeline {
         CWT_GIT_URL = "https://${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/"
         GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
         ECR_HOST = "dkr.ecr.us-west-2.amazonaws.com"
-        NON_PROD_REGISTRY_ID = '379831576876'
-        PROD_REGISTRY_ID = '704608996963'
+        DEV_REGISTRY_ID = '061654913004'
+        TEST_REGISTRY_ID = '061654913004'
+        STAGING_REGISTRY_ID = '319497233673'
+        PROD_REGISTRY_ID = '169046481431'
         AWS_REGION = 'us-west-2'
         HEALTH_CHECK_PATH = '/admin/health'
         ECS_MANAGE_EC2_INSTANCE_NAME_TAG_PREFIX = 'ECS Instance -'
@@ -91,7 +93,7 @@ pipeline {
 
     parameters {
         string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
-        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: 'master', description: 'BPG pipeline branch')
+        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: 'SAAC_Migrations', description: 'BPG pipeline branch')
         string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
 
@@ -172,27 +174,8 @@ pipeline {
                             }
                             // sh "ls build/libs"
                         }
-                        def ecrURL = "${env.NON_PROD_REGISTRY_ID}.${ECR_HOST}"
+                        def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
-                    }
-                }
-            }
-        }
-
-        stage('Push ECR Non_prod') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_DEV
-                }
-            }
-            steps {
-                dir(params.APPLICATION_NAME) {
-                    script {
-                        def imageName = params.APPLICATION_NAME
-                        def gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
-                        def ecrURL = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
-
                         sh "docker push ${ecrURL}/${imageName}:${tagVersion}"
                     }
                 }
@@ -209,7 +192,7 @@ pipeline {
                 dir(params.APPLICATION_NAME) {
                     script {
                         echo 'Dev deploy'
-                        deployECRImage(env.WORKSPACE, env.ENV_DEV, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, env.DEFAULT_TASK_NUMBER_DEV)
+                        deployECRImage(env.WORKSPACE, env.ENV_DEV, env.DEV_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT)
                     }
                 }
             }
@@ -266,18 +249,15 @@ pipeline {
                     return params.DEPLOY_TO_TEST
                 }
             }
-            environment {
-                DEPLOYMENT_PROPS = ''
-            }
             steps {
                 timeout(time: 1, unit: 'HOURS') {
                     input message: 'Deploy to Test?'
                 }
                 dir(params.APPLICATION_NAME) {
                     script {
-                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
+                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.TEST_REGISTRY_ID, env.AWS_REGION)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_TEST)
+                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.TEST_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 
                         USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
                     }
@@ -300,7 +280,44 @@ pipeline {
             }
         }
 
-        stage('Push ECR Non_prod Release') {
+/*        stage('Push image to staging') {
+            environment {
+                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+            }
+            when {
+                expression {
+                    return params.DEPLOY_TO_TEST
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    script {
+
+                        def imageName = params.APPLICATION_NAME
+                        def repository = params.APPLICATION_NAME
+                        def testEcrUrl = env.TEST_REGISTRY_ID + '.' + env.ECR_HOST
+                        def stagingEcrUrl = env.STAGING_REGISTRY_ID + '.' + env.ECR_HOST
+                        def tag = USER_DEPLOYMENT_VERSION_CHOICE
+                        def releaseTag = tag.replaceAll('-.*$', '')
+
+                        sh "docker pull ${testEcrUrl}/${imageName}:${tag}"
+
+                        assumeRole(env.AWS_STAGING_ROLE)
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
+
+                        sh "docker tag ${testEcrUrl}/${imageName}:${tag} ${stagingEcrUrl}/${imageName}:${releaseTag}"
+
+                        sh "docker push ${stagingEcrUrl}/${imageName}:${releaseTag}"
+                        unsetRoleVars()
+                    }
+                }
+            }
+        }
+*/
+        stage('Releasing image to staging') {
+            environment {
+                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+            }
             when {
                 expression {
                     return params.DEPLOY_TO_TEST
@@ -308,27 +325,30 @@ pipeline {
             }
             steps {
                 timeout(time: 1, unit: 'HOURS') {
-                    input message: 'Push ECR to Non_prod?'
+                    input message: 'Push image to staging'
                 }
                 dir(params.APPLICATION_NAME) {
                     script {
                         def imageName = params.APPLICATION_NAME
                         def repository = params.APPLICATION_NAME
-                        def nonProdEcrUrl = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def testEcrUrl = env.TEST_REGISTRY_ID + '.' + env.ECR_HOST
+                        def stagingEcrUrl = env.STAGING_REGISTRY_ID + '.' + env.ECR_HOST
                         def tag = USER_DEPLOYMENT_VERSION_CHOICE
                         String releaseTag = tag.replaceAll('-.*$', '')
                         println(releaseTag)
 
-                        sh "docker pull ${nonProdEcrUrl}/${imageName}:${tag}"
+                        sh "docker pull ${testEcrUrl}/${imageName}:${tag}"
 
-                        boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, NON_PROD_REGISTRY_ID, repository, releaseTag)
+                        assumeRole(env.AWS_STAGING_ROLE)
+                        boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, STAGING_REGISTRY_ID, repository, releaseTag)
                         println('ecrImageExist: ' + ecrImageExist)
                         if (ecrImageExist) {
-                            error("Docker image ${imageName} with ${tag} already exist in non-prod ECR registry ${nonProdEcrUrl}")
+                            error("Docker image ${imageName} with ${tag} already exist in staging ECR registry ${stagingEcrUrl}")
                         }
 
-                        sh "docker tag ${nonProdEcrUrl}/${imageName}:${tag} ${nonProdEcrUrl}/${imageName}:${releaseTag}"
-                        sh "docker push ${nonProdEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker tag ${testEcrUrl}/${imageName}:${tag} ${stagingEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker push ${stagingEcrUrl}/${imageName}:${releaseTag}"
+                        unsetRoleVars()
                     }
                 }
             }
@@ -361,6 +381,9 @@ pipeline {
         }
 
         stage('PERF:Deploy') {
+            environment {
+                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+            }
             when {
                 expression {
                     return params.DEPLOY_TO_PERF
@@ -372,16 +395,21 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                     script {
-                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
+                        assumeRole(env.AWS_STAGING_ROLE)
+                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.STAGING_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_PERF, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_PERF)
+                        deployECRImage(env.WORKSPACE, env.ENV_PERF, env.STAGING_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        unsetRoleVars()
                     }
                 }
             }
         }
 
         stage('STAGING:Deploy') {
+            environment {
+                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+            }
             when {
                 expression {
                     return params.DEPLOY_TO_STAGING
@@ -393,17 +421,20 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                     script {
-                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.NON_PROD_REGISTRY_ID, env.AWS_REGION)
+                        assumeRole(env.AWS_STAGING_ROLE)
+                        def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.STAGING_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
 
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.NON_PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_STAGING)
+                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.STAGING_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 
                         USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
+                        unsetRoleVars()
                     }
                 }
             }
         }
+
 
         stage('STAGING:Sanity') {
             agent { label "regression" }
@@ -420,9 +451,10 @@ pipeline {
             }
         }
 
-        stage('Push ECR Prod Release') {
+        stage('Prod Release') {
             environment {
-                AWS_PROD_ROLE = credentials('aws-prod-role')
+                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+                AWS_PROD_ROLE = credentials('jenkins-role')
             }
             when {
                 expression {
@@ -432,20 +464,22 @@ pipeline {
             steps {
                 dir(params.APPLICATION_NAME) {
                     script {
-
                         def imageName = params.APPLICATION_NAME
                         def repository = params.APPLICATION_NAME
-                        def nonProdEcrUrl = env.NON_PROD_REGISTRY_ID + '.' + env.ECR_HOST
+                        def stagingEcrUrl = env.STAGING_REGISTRY_ID + '.' + env.ECR_HOST
                         def prodEcrUrl = env.PROD_REGISTRY_ID + '.' + env.ECR_HOST
                         def tag = USER_DEPLOYMENT_VERSION_CHOICE
                         def releaseTag = tag.replaceAll('-.*$', '')
 
-                        sh "docker pull ${nonProdEcrUrl}/${imageName}:${tag}"
+                        assumeRole(env.AWS_STAGING_ROLE)
+                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
+                        sh "docker pull ${stagingEcrUrl}/${imageName}:${tag}"
+                        unsetRoleVars()
 
-                        assumeProdRole()
+                        assumeRole(env.AWS_PROD_ROLE)
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
 
-                        sh "docker tag ${nonProdEcrUrl}/${imageName}:${tag} ${prodEcrUrl}/${imageName}:${releaseTag}"
+                        sh "docker tag ${stagingEcrUrl}/${imageName}:${tag} ${prodEcrUrl}/${imageName}:${releaseTag}"
 
                         boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, PROD_REGISTRY_ID, repository, releaseTag)
                         println('ecrImageExist: ' + ecrImageExist)
@@ -454,7 +488,7 @@ pipeline {
                         }
 
                         sh "docker push ${prodEcrUrl}/${imageName}:${releaseTag}"
-                        unsetProdRoleVars()
+                        unsetRoleVars()
                     }
                 }
             }
@@ -467,7 +501,7 @@ pipeline {
                 }
             }
             environment {
-                AWS_PROD_ROLE = credentials('aws-prod-role')
+                AWS_PROD_ROLE = credentials('jenkins-role')
             }
             steps {
                 timeout(time: 1, unit: 'HOURS') {
@@ -475,13 +509,13 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                     script {
-                        assumeProdRole()
+                        assumeRole()
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.PROD_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
                         def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice, env.DEFAULT_TASK_NUMBER_PROD)
-                        unsetProdRoleVars()
+                        deployECRImage(env.WORKSPACE, ENV_PROD, env.PROD_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+                        unsetRoleVars()
                     }
                 }
             }
@@ -503,7 +537,7 @@ pipeline {
     }
 }
 
-def deployECRImage(String workspace, String currEnv, String registryId, String ecrHostName, String awsRegion, String sourceBranch, String deploymentTimeout, userDefinedVersionDeployment = null, defaultDeploymentCount) {
+def deployECRImage(String workspace, String currEnv, String registryId, String ecrHostName, String awsRegion, String sourceBranch, String deploymentTimeout, userDefinedVersionDeployment = null) {
     echo 'Deploying to ' + currEnv
     def appName = params.APPLICATION_NAME
     def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + "_" + sourceBranch
@@ -548,27 +582,21 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     script {
         def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
-        def cluster = resolveClusterName(appName, currEnv, deploymentProps)
-
+        def cluster = envPrefix + 'services'
         println('cluster: ' + cluster)
 
-        def dockerComposeFile = "${envPrefix}${appName}.yml"
-        def awsLogGroup = "${envPrefix}${appName}"
+        def dockerComposeFile = "${envPrefix}${appName}.json"
 
-        def applicationName = appName.equals(KAFKA_QA_TOOL) ? "${currEnv}-${appName}" : appName
-
-        echo "CLUSTER_NAME: " + cluster + ", AWS_LOG_GROUP: " + awsLogGroup + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
-        sh 'cat ' + workspace + '/application-build/docker_compose_v2.yml | ' +
-                'sed "s|\\$ENVIRONMENT|' + currEnv + '|g;' +
+        echo "CLUSTER_NAME: " + cluster + " ,  DOCKER_COMPOSE_FILE: " + dockerComposeFile
+        sh 'cat ' + workspace + '/application-build/docker_compose_v2.json | ' +
+                'sed "s|\\$ENVIRONMENT|' envPrefix + currEnv + '|g;' +
                 's|\\$APPLICATION_NAME|' + applicationName + '|g;' +
                 's|\\$REGISTRY_ID|' + registryId + '|g;' +
                 's|\\$ECR_HOST|' + ecrHostName + '|g;' +
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
                 's|\\$AWS_REGION|' + awsRegion + '|g;' +
-                's|\\$AWS_LOG_GROUP|' + awsLogGroup + '|g;' +
                 's|\\$NON_SSL_PORT|' + port + '|g;' +
                 's|\\$SSL_PORT|' + sslPort + '|g;' +
-                's|\\$CPU_SHARES|' + cpuShares + '|g;' +
                 's|\\$MEM_LIMIT|' + memLimit + '|g;' +
                 's|\\$MEM_RESERVATION|' + memReservation + '|g;' +
                 's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
@@ -588,64 +616,9 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
         sh 'cat ' + dockerComposeFile
 
-        def describeClustersRS = sh(returnStdout: true, script: "aws ecs describe-clusters --cluster " + cluster + " --region " + awsRegion).trim()
-        def describeClustersJSON = convertToJSON(describeClustersRS)
-        def registeredContainerCount = describeClustersJSON.clusters[0].registeredContainerInstancesCount
-        def containerCount = registeredContainerCount
-        println("Current container count is " + containerCount)
-        if (containerCount < 1) {
-            error("Build failed because there's no container instance to deploy to")
-        }
+        sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cli-input-json file://'+dockerComposeFile
 
-        def desiredRunningCount = getDesiredRunningCount(cluster, appName, awsRegion, (currEnv.equals('prod') || currEnv.equals('staging') ? 2 : 1))
-
-        // Find DEPLOYMENT_MIN_HEALTHY_PERCENT
-        def deploymentMinHealthyPercent = desiredRunningCount > 1 ? "50" : DEPLOYMENT_MIN_PERCENT
-
-        def ecsParamsFile = "${envPrefix}${appName}-ecs-params.yml"
-        def task_mem_limit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
-        sh 'cat ' + workspace + '/application-build/ecs-params.yml | ' +
-                'sed "s|\\$MEM_LIMIT|' + task_mem_limit + '|g;" > ' + ecsParamsFile
-
-        sh 'cat ' + ecsParamsFile
-
-        sh '/usr/local/bin/ecs-cli --version'
-
-        if (targetGroup) {
-        	def elb = getElb(infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER}.${currEnv}"], awsRegion)
-        	createTargetGroupIfNonExisting(targetGroup, awsRegion, sslPort, "HTTPS", contextPath, elb)
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-                    ' --ecs-params ' + ecsParamsFile +
-                    ' --region ' + awsRegion +
-                    ' --cluster ' + cluster +
-                    ' --project-name ' + applicationName +
-                    ' service up --target-group-arn ' + getTargetGroupARN(targetGroup, awsRegion) +
-                    ' --container-name ' + appName +
-                    ' --container-port ' + sslPort +
-                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
-                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
-                    ' --timeout ' + deploymentTimeout +
-                    ' --force-deployment --create-log-groups'
-        } else {
-            sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-                    ' --ecs-params ' + ecsParamsFile +
-                    ' --region ' + awsRegion +
-                    ' --cluster ' + cluster +
-                    ' --project-name ' + applicationName +
-                    ' service up' +
-                    ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
-                    ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
-                    ' --timeout ' + deploymentTimeout +
-                    ' --force-deployment --create-log-groups'
-        }
-
-        def taskCount = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT}.${currEnv}"] ?: defaultDeploymentCount
-        scaleService(taskCount, desiredRunningCount, deploymentMinHealthyPercent, dockerComposeFile, ecsParamsFile, awsRegion, cluster, applicationName, deploymentTimeout)
-        if(!currEnv.equals('prod')) {
-        	def elb = getElb(infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER}.${currEnv}"], awsRegion)
-            def host = elb.DNSName
-            verifyDeployment(contextPath, host, cluster, awsRegion)
-        }
+        sh '/usr/bin/aws ecs update-service --service ' + applicationName + ' --cluster ' + cluster + ' --region '+awsRegion+ ' --task-definition ' +envPrefix+ applicationName
     }
 }
 
@@ -670,27 +643,11 @@ def scaleService(taskCount, desiredRunningCount, deploymentMinHealthyPercent, do
   }
 }
 
-def resolveClusterName(app, env, props) {
-    def clusterName
-    if (app.equals(KAFKA_QA_TOOL)) {
-        if (!env.equals(ENV_PROD)) {
-            clusterName = props["${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}.${ENV_NON_PROD}"]
-            println('QATOOL non-prod: ' + clusterName)
-        } else {
-            clusterName = props["${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}.${ENV_PROD}"]
-            println('QATOOL prod: ' + clusterName)
-        }
-    } else {
-        def envPrefix = !env.equals(ENV_PROD) ? "${env}-" : ""
-        clusterName = envPrefix + props["${DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME}"]
-    }
-    return clusterName
-}
 
-def assumeProdRole() {
+def assumeRole(srting roleARN) {
     script {
-        echo "Configuring Production user"
-        def awsRawResponse = sh(returnStdout: true, script: "aws sts assume-role --role-arn $AWS_PROD_ROLE --role-session-name $APPLICATION_NAME").trim()
+        echo "Assuming Role"
+        def awsRawResponse = sh(returnStdout: true, script: "aws sts assume-role --role-arn ${roleARN} --role-session-name $APPLICATION_NAME").trim()
         def awsResponse = convertToJSON(awsRawResponse)
         env.AWS_SECRET_ACCESS_KEY = awsResponse.Credentials.SecretAccessKey
         env.AWS_ACCESS_KEY_ID = awsResponse.Credentials.AccessKeyId
@@ -810,7 +767,7 @@ def isECRImageTagExist(String region, String registryId, String repository, Stri
     return result
 }
 
-def unsetProdRoleVars() {
+def unsetRoleVars() {
     sh """
         unset AWS_SECRET_ACCESS_KEY
         unset AWS_ACCESS_KEY_ID
