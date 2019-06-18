@@ -6,11 +6,11 @@
       "environment": [
         {
           "name": "ENV",
-          "value": "$environment"
+          "value": "$ENVIRONMENT"
         },
         {
           "name": "PORT",
-          "value": "$sslPort"
+          "value": "$SSL_PORT"
         },
         {
           "name": "SERVICE_NAME",
@@ -18,23 +18,27 @@
         },
         {
           "name": "JAEGER_COLLECTOR_HOSTS",
-          "value": "$jaegerCollectorHosts"
+          "value": "$JAEGER_COLLECTOR_HOSTS"
         },
         {
           "name": "FLUENTD_PRIMARY_HOST",
-          "value": "$fluentdPrimaryHost"
+          "value": "$FLUENTD_PRIMARY_HOST"
         },
         {
           "name": "FLUENTD_PRIMARY_PORT",
-          "value": "$fluentdPrimaryPort"
+          "value": "$FLUENTD_PRIMARY_PORT"
         },
         {
           "name": "FLUENTD_SECONDARY_HOST",
-          "value": "$fluentdSecondaryHost"
+          "value": "$FLUENTD_SECONDARY_HOST"
         },
         {
           "name": "FLUENTD_SECONDARY_PORT",
-          "value": "$fluentdSecondaryPort"
+          "value": "$FLUENTD_SECONDARY_PORT"
+        },
+        {
+          "name": "JAVA_START_UP_ARGS",
+          "value": "$JAVA_START_UP_ARGS"
         }
       ],
       "image": "$REGISTRY_ID.$ECR_HOST/$SERVICE_NAME:$TAG_VERSION",
@@ -42,37 +46,37 @@
       "extraHosts": [
         {
           "hostname": "zookeeper-1",
-          "ipAddress": "$zookeeper1"
+          "ipAddress": "$ZOOKEEPER_1"
         },
         {
           "hostname": "zookeeper-2",
-          "ipAddress": "$zookeeper2"
+          "ipAddress": "$ZOOKEEPER_2"
         },
         {
           "hostname": "zookeeper-3",
-          "ipAddress": "$zookeeper3"
+          "ipAddress": "$ZOOKEEPER_3"
         },
         {
           "hostname": "kafka-1",
-          "ipAddress": "$kafka1"
+          "ipAddress": "$KAFKA_1"
         },
         {
           "hostname": "kafka-2",
-          "ipAddress": "$kafka2"
+          "ipAddress": "$KAFKA_2"
         },
         {
           "hostname": "kafka-3",
-          "ipAddress": "$kafka3"
+          "ipAddress": "$KAFKA_3"
         }
       ],
       "portMappings": [
         {
-          "containerPort": $port,
+          "containerPort": $NON_SSL_PORT,
           "hostPort": 0,
           "protocol": "tcp"
         },
         {
-          "containerPort": $sslPort,
+          "containerPort": $SSL_PORT,
           "hostPort": 0,
           "protocol": "tcp"
         }
