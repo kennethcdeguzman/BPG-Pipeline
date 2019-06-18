@@ -513,7 +513,7 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                     script {
-                        assumeRole()
+                        assumeRole(env.AWS_PROD_ROLE)
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         def ecrImageTags = getECRImageTags(params.APPLICATION_NAME, env.PROD_REGISTRY_ID, env.AWS_REGION)
                         def releaseECRImageTags = removeSnapshots(ecrImageTags)
