@@ -38,6 +38,7 @@
         }
       ],
       "image": "$REGISTRY_ID.$ECR_HOST/$SERVICE_NAME:$TAG_VERSION",
+      "memory": 800,
       "memoryReservation": 512,
       "extraHosts": [
         {
