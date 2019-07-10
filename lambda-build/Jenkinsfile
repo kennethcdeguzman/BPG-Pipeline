@@ -74,12 +74,5 @@ pipeline {
                 }
             }
         }
-        stage('Push artifact to s3') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_DEV
-                }
-            }
-        }
     }
 }
