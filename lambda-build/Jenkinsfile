@@ -49,9 +49,6 @@ pipeline {
                             branches         : [[name: "${GIT_POINTER}"]]
                     ], poll: false
                 }
-                script {
-                    GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
-                }
             }
         }
 
