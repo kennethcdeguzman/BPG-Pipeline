@@ -1,0 +1,86 @@
+{
+  "family": "$APPLICATION_NAME",
+  "containerDefinitions": [
+    {
+      "name": "$APPLICATION_NAME",
+      "environment": [
+        {
+          "name": "ENV",
+          "value": "$ENVIRONMENT"
+        },
+        {
+          "name": "PORT",
+          "value": "$SSL_PORT"
+        },
+        {
+          "name": "SERVICE_NAME",
+          "value": "$SERVICE_NAME"
+        },
+        {
+          "name": "JAEGER_COLLECTOR_HOSTS",
+          "value": "$JAEGER_COLLECTOR_HOSTS"
+        },
+        {
+          "name": "FLUENTD_PRIMARY_HOST",
+          "value": "$FLUENTD_PRIMARY_HOST"
+        },
+        {
+          "name": "FLUENTD_PRIMARY_PORT",
+          "value": "$FLUENTD_PRIMARY_PORT"
+        },
+        {
+          "name": "FLUENTD_SECONDARY_HOST",
+          "value": "$FLUENTD_SECONDARY_HOST"
+        },
+        {
+          "name": "FLUENTD_SECONDARY_PORT",
+          "value": "$FLUENTD_SECONDARY_PORT"
+        },
+        {
+          "name": "JAVA_START_UP_ARGS",
+          "value": "$JAVA_START_UP_ARGS"
+        }
+      ],
+      "image": "$REGISTRY_ID.$ECR_HOST/$SERVICE_NAME:$TAG_VERSION",
+      "memoryReservation": 512,
+      "extraHosts": [
+        {
+          "hostname": "zookeeper-1",
+          "ipAddress": "$ZOOKEEPER_1"
+        },
+        {
+          "hostname": "zookeeper-2",
+          "ipAddress": "$ZOOKEEPER_2"
+        },
+        {
+          "hostname": "zookeeper-3",
+          "ipAddress": "$ZOOKEEPER_3"
+        },
+        {
+          "hostname": "kafka-1",
+          "ipAddress": "$KAFKA_1"
+        },
+        {
+          "hostname": "kafka-2",
+          "ipAddress": "$KAFKA_2"
+        },
+        {
+          "hostname": "kafka-3",
+          "ipAddress": "$KAFKA_3"
+        }
+      ],
+      "portMappings": [
+        {
+          "containerPort": $NON_SSL_PORT,
+          "hostPort": 0,
+          "protocol": "tcp"
+        },
+        {
+          "containerPort": $SSL_PORT,
+          "hostPort": 0,
+          "protocol": "tcp"
+        }
+      ]
+    }
+  ]
+}
