@@ -50,10 +50,8 @@ pipeline {
                     ], poll: false
                 }
                 script {
-            steps {
                     GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
                 }
-            }
                 dir(params.APPLICATION_NAME) {
                     script {
                         String appName = params.APPLICATION_NAME
