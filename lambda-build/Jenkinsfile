@@ -89,3 +89,13 @@ def getArtifactBuildDir(String defaultDir) {
         }
         return artifactBuildDir
 }
+
+def getArtifactName(String appName) {
+        String artifactName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_MAIN_MODULE]
+        if (artifactName != null && !artifactName.equals("")) {
+                artifactName = artifactName.toString()
+        } else {
+                artifactName = appName
+        }
+        return artifactName
+}
