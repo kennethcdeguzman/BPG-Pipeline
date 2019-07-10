@@ -52,6 +52,16 @@ pipeline {
                 script {
                     GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
                 }
+            }
+        }
+
+        stage('Build') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
+            steps {
                 dir(params.APPLICATION_NAME) {
                     script {
                         String appName = params.APPLICATION_NAME
