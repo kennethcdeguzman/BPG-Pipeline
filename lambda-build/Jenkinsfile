@@ -1,0 +1,84 @@
+#!/usr/bin/env groovy
+import java.time.Instant
+import groovy.json.JsonSlurperClassic
+
+pipeline {
+    agent any
+    environment {
+        ENV_DEV = 'dev'
+        ENV_TEST = 'test'
+        ENV_STAGING = 'staging'
+        ENV_PROD = 'prod'
+        GIT_REMOTE_HOST = 'github.com'
+        GIT_REMOTE_CWT = 'cwt-dev'
+        CWT_GIT_URL = "https://${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/"
+        GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
+        AWS_REGION = 'us-west-2'
+    }
+    options {
+        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '5'))
+    }
+    parameters {
+        string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
+        booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
+        booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
+        booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
+        booleanParam(name: 'DEPLOY_TO_PERF', defaultValue: false, description: 'Deploy to Perf Environment?')
+        booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
+        booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
+    }
+    stages {
+        stage('Declarative: Checkout SCM - Service') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
+            steps {
+                script {
+                    sh "mkdir $params.APPLICATION_NAME"
+                }
+                dir(params.APPLICATION_NAME) {
+                    checkout scm: [
+                            $class           : 'GitSCM',
+                            userRemoteConfigs: [[
+                                                        credentialsId: "${GIT_CREDENTIALSID}",
+                                                        url          : "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
+                            branches         : [[name: "${GIT_POINTER}"]]
+                    ], poll: false
+                }
+                script {
+                    GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
+                }
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        String appName = params.APPLICATION_NAME
+                        String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
+                        String appDirectory = getArtifactBuildDir('build/libs')
+                        String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
+                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
+                        String artifactName = getArtifactName(appName)
+
+                        echo 'applicationName : ' + appName
+                        echo 'buildDir : ' + buildDir
+                        echo 'tagVersion : ' + tagVersion
+                        echo 'mainModule : ' + artifactName
+                        dir(buildDir) {
+                            echo "Building..."
+                            sh "chmod +x gradlew"
+                            sh "./gradlew -version"
+                            sh "./gradlew clean build --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+                        }
+                    }
+                }
+            }
+        }
+        #stage('Push artifact to s3') {
+        #    when {
+        #        expression {
+        #            return params.DEPLOY_TO_DEV
+        #        }
+        #    }
+    }
+}
