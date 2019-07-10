@@ -47,17 +47,6 @@ pipeline {
                 script {
                     GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
                 }
-
-            }
-        }
-
-        stage('Build') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_DEV
-                }
-            }
-            steps {
                 dir(params.APPLICATION_NAME) {
                     script {
                         String appName = params.APPLICATION_NAME
@@ -82,4 +71,11 @@ pipeline {
             }
         }
     }
+}
+
+def loadProperties(String path, String file) {
+    def file_path = sh(returnStdout: true, script: "find " + path + " -name '" + file + "' | sed 's#^./##'").trim()
+    def props = readProperties file: "${file_path}"
+
+    return props
 }
