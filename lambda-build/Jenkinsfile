@@ -49,15 +49,6 @@ pipeline {
                             branches         : [[name: "${GIT_POINTER}"]]
                     ], poll: false
                 }
-            }
-        }
-        stage('Build') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_DEV
-                }
-            }
-            steps {
                 script {
                     GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
                 }
