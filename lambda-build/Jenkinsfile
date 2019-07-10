@@ -79,3 +79,13 @@ def loadProperties(String path, String file) {
 
     return props
 }
+
+def getArtifactBuildDir(String defaultDir) {
+        String artifactBuildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ARTIFACT_BUILD_DIR]
+        if (artifactBuildDir != null && !artifactBuildDir.equals("")) {
+                artifactBuildDir = artifactBuildDir.toString()
+        } else {
+                artifactBuildDir = defaultDir
+        }
+        return artifactBuildDir
+}
