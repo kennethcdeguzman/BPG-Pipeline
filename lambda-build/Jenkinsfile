@@ -31,11 +31,6 @@ pipeline {
     }
     stages {
         stage('Declarative: Checkout SCM - Service') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_DEV
-                }
-            }
             steps {
                 script {
                     sh "mkdir $params.APPLICATION_NAME"
@@ -49,6 +44,10 @@ pipeline {
                             branches         : [[name: "${GIT_POINTER}"]]
                     ], poll: false
                 }
+                script {
+                    GRADLE_PROPERTIES = loadProperties('.', env.GRADLE_PROPERTIES_FILE)
+                }
+
             }
         }
 
