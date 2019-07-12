@@ -553,7 +553,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     script {
         println('deploymnetPropsFile: ' + deploymnetPropsFile)
     }
-    def deploymentProps =  loadProperties(deploymnetPropsFile)
+    def deploymentProps =  loadProperties('deploymnetPropsFile')
     def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
     def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
     def targetGroup = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
