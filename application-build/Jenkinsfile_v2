@@ -549,7 +549,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     println 'workspace: ' + workspace
     println 'tagVersion: ' + tagVersion
-    def deploymnetPropsFile = (fileExists(workspace + '/application-build/deployment-configurations/' + appName) ? workspace + '/application-build/deployment-configurations/' + appName : workspace + '/application-build/deployment-configurations/',  env.DEPLOYMENT_PROPERTIES_FILE)
+    def deploymnetPropsFile = (fileExists(workspace + '/application-build/deployment-configurations/' + appName) ? workspace + '/application-build/deployment-configurations/' + appName : workspace + '/application-build/deployment-configurations/'+  env.DEPLOYMENT_PROPERTIES_FILE)
     script {
         println('deploymnetPropsFile: ' + deploymnetPropsFile)
     }
