@@ -530,7 +530,7 @@ pipeline {
         always {
             echo "Wipe the workspace!"
             junit testResults: 'build/test-results/test/*.xml,**/build/test-results/test/*.xml,**/target/surefire-reports/*.xml', allowEmptyResults: true
-            cleanWs()
+    #        cleanWs()
         }
         success {
             echo "success!"
