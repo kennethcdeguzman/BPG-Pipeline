@@ -544,7 +544,7 @@ pipeline {
 def deployECRImage(String workspace, String currEnv, String registryId, String ecrHostName, String awsRegion, String sourceBranch, String deploymentTimeout, userDefinedVersionDeployment = null) {
     echo 'Deploying to ' + currEnv
     def appName = params.APPLICATION_NAME
-    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION] + "_" + sourceBranch
+    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : "_" + sourceBranch + "_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION]
     def artifactName = getArtifactName(appName)
 
     println 'workspace: ' + workspace
