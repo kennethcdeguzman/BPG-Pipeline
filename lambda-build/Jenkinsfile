@@ -19,6 +19,8 @@ pipeline {
         GRADLE_PROPERTIES_KEY_ARTIFACT_BUILD_DIR = 'artifactBuildDirectory'
         GRADLE_PROPERTIES_KEY_PROJECT_MAIN_MODULE = 'projectMainModule'
         GRADLE_PROPERTIES_KEY_PROJECT_VERSION = 'projectVersion'
+
+        DEFAULT_BUCKET_NAME = 'lambda-artifacts'
     }
     options {
         buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '5'))
@@ -59,6 +61,9 @@ pipeline {
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
                         String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         String artifactName = getArtifactName(appName)
+                        String bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
+                        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
+                        def fullBucketName = envPrefix + bucketName
 
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
@@ -83,8 +88,14 @@ pipeline {
              steps {
                 script {
                     if (params.GIT_POINTER.equals('develop') || ('master')) {
-                        sh '/usr/bin/aws s3 s3api put-object --bucket '+bucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
+                        assumeRole(env.AWS_STAGING_ROLE)
+                        sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
+                        unsetRoleVars()
+                        assumeRole(env.AWS_PROD_ROLE)
+                        sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
+                        unsetRoleVars()
                     }
+                sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                 }
             }
         }
@@ -138,3 +149,21 @@ def unsetRoleVars() {
         unset AWS_SESSION_TOKEN
     """
 }
+
+def assumeRole(String roleARN) {
+    script {
+        echo "Assuming Role"
+        def awsRawResponse = sh(returnStdout: true, script: "aws sts assume-role --role-arn ${roleARN} --role-session-name $APPLICATION_NAME").trim()
+        def awsResponse = convertToJSON(awsRawResponse)
+        env.AWS_SECRET_ACCESS_KEY = awsResponse.Credentials.SecretAccessKey
+        env.AWS_ACCESS_KEY_ID = awsResponse.Credentials.AccessKeyId
+        env.AWS_SESSION_TOKEN = awsResponse.Credentials.SessionToken
+    }
+
+    sh """
+        export AWS_SECRET_ACCESS_KEY=${env.AWS_SECRET_ACCESS_KEY}
+        export AWS_ACCESS_KEY_ID=${env.AWS_ACCESS_KEY_ID}
+        export AWS_SESSION_TOKEN=${env.AWS_SESSION_TOKEN}
+    """
+}
+
