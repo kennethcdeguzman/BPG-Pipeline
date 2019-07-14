@@ -74,6 +74,29 @@ pipeline {
                 }
             }
         }
+        stage('Copying the artifact to s3') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
+             steps {
+                script {
+                    if (params.GIT_POINTER.equals(develop) || (master)) {
+                        sh '/usr/bin/aws s3 s3api put-object --bucket '+bucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
+    }
+    post {
+        always {
+            echo "Wipe the workspace!"
+            junit testResults: 'build/test-results/test/*.xml,**/build/test-results/test/*.xml,**/target/surefire-reports/*.xml', allowEmptyResults: true
+            cleanWs()
+        }
+        success {
+            echo "success!"
+        }
+        failure {
+            echo "failure!"
+        }
     }
 }
 
@@ -102,4 +125,12 @@ def getArtifactName(String appName) {
                 artifactName = appName
         }
         return artifactName
+}
+
+def unsetRoleVars() {
+    sh """
+        unset AWS_SECRET_ACCESS_KEY
+        unset AWS_ACCESS_KEY_ID
+        unset AWS_SESSION_TOKEN
+    """
 }
