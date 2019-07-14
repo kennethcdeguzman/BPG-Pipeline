@@ -84,6 +84,10 @@ pipeline {
                 script {
                     if (params.GIT_POINTER.equals(develop) || (master)) {
                         sh '/usr/bin/aws s3 s3api put-object --bucket '+bucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
+                    }
+                }
+            }
+        }
     }
     post {
         always {
