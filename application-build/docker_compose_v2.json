@@ -82,10 +82,11 @@
         }
       ],
       "logConfiguration": {
-        "logDriver": "fluentd",
+        "logDriver": "awslogs",
         "options": {
-          "fluentd-address": "$FLUENTD_PRIMARY_HOST:$FLUENTD_PRIMARY_PORT",
-          "tag": "$APPLICATION_NAME-fluentd"
+          "awslogs-group": "/aws/ecs/$APPLICATION_NAME"
+          "awslogs-stream-prefix": "$APPLICATION_NAME"
+          "awslogs-region": "$AWS_REGION"
         }
       }
     }
