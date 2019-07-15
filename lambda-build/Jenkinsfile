@@ -62,9 +62,6 @@ pipeline {
                         String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         String artifactName = getArtifactName(appName)
                         String bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
-                        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
-                        def fullBucketName = envPrefix + bucketName
-
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
                         echo 'tagVersion : ' + tagVersion
