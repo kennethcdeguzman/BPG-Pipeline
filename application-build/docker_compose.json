@@ -77,7 +77,7 @@
           "hostPort": 0,
           "protocol": "tcp"
         }
-      ]
+      ],
       "logConfiguration": {
         "logDriver": "fluentd",
         "log-opts": {
