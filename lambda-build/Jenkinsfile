@@ -36,7 +36,7 @@ pipeline {
         booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
     }
     stages {
-        stage('Declarative: Checkout SCM - Service') {
+        stage('Declarative: Application Build') {
             when {
                 expression {
                     return params.DEPLOY_TO_DEV
@@ -98,7 +98,7 @@ pipeline {
 
                                 def userDeploymentVersionChoice = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
 
-                                echo "USER_DEPLOYMENT_VERSION_CHOICE:" ${userDeploymentVersionChoice}
+                                echo "USER_DEPLOYMENT_VERSION_CHOICE: ${userDeploymentVersionChoice}"
                                 def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
                                 sh("git tag ${releaseVersion} -f")
