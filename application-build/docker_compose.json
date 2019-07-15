@@ -78,6 +78,12 @@
           "protocol": "tcp"
         }
       ]
+      "logConfiguration": {
+        "logDriver": "fluentd",
+        "log-opts": {
+          "fluentd-address": "$fluentdSecondaryHost:$fluentdSecondaryPort"
+        }
+      }
     }
   ]
 }
