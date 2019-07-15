@@ -39,6 +39,10 @@
         {
           "name": "JAVA_START_UP_ARGS",
           "value": "$JAVA_START_UP_ARGS"
+        },
+        {
+          "name": "ARTIFACT_NAME",
+          "value": "$ARTIFACT_NAME"
         }
       ],
       "image": "$REGISTRY_ID.$ECR_HOST/$SERVICE_NAME:$TAG_VERSION",
