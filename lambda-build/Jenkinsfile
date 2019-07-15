@@ -59,7 +59,7 @@ pipeline {
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
                         String appDirectory = getArtifactBuildDir('build/libs')
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
+                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         String artifactName = getArtifactName(appName)
                         String bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
                         echo 'applicationName : ' + appName
@@ -91,9 +91,9 @@ pipeline {
                                 sh('git config user.email bpg-pipeline-cwt@carlsonwagonlit.com')
                                 sh('git config user.name bpg-pipeline')
 
-                                echo "USER_DEPLOYMENT_VERSION_CHOICE: ${USER_DEPLOYMENT_VERSION_CHOICE}"
+                                echo "USER_DEPLOYMENT_VERSION_CHOICE: ${tagVersion}"
 
-                                def userDeploymentVersionChoice = "${USER_DEPLOYMENT_VERSION_CHOICE}"
+                                def userDeploymentVersionChoice = "${tagVersion}"
                                 def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
                                 sh("git tag ${releaseVersion} -f")
