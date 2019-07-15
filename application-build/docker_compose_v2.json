@@ -83,8 +83,8 @@
       ],
       "logConfiguration": {
         "logDriver": "fluentd",
-        "log-opts": {
-          "fluentd-address": "$fluentdSecondaryHost":"$fluentdSecondaryPort",
+        "options": {
+          "fluentd-address": "$FLUENTD_PRIMARY_HOST:$FLUENTD_PRIMARY_PORT",
           "tag": "$APPLICATION_NAME-fluentd"
         }
       }
