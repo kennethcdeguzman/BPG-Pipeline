@@ -98,7 +98,7 @@ pipeline {
 
                                 def userDeploymentVersionChoice = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
 
-                                echo "USER_DEPLOYMENT_VERSION_CHOICE:" userDeploymentVersionChoice
+                                echo "USER_DEPLOYMENT_VERSION_CHOICE:" ${userDeploymentVersionChoice}
                                 def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
                                 sh("git tag ${releaseVersion} -f")
