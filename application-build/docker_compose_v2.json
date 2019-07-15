@@ -84,8 +84,8 @@
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
-          "awslogs-group": "/aws/ecs/$APPLICATION_NAME"
-          "awslogs-stream-prefix": "$APPLICATION_NAME"
+          "awslogs-group": "/aws/ecs/$APPLICATION_NAME",
+          "awslogs-stream-prefix": "$APPLICATION_NAME",
           "awslogs-region": "$AWS_REGION"
         }
       }
