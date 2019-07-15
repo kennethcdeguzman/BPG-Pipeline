@@ -88,6 +88,22 @@ pipeline {
              steps {
                 script {
                     if (params.GIT_POINTER.equals('develop') || ('master')) {
+                        dir(params.APPLICATION_NAME) {
+                            withCredentials([usernamePassword(credentialsId: env.GIT_CREDENTIALSID, passwordVariable: 'GIT_PASSWORD', usernameVariable: 'GIT_USERNAME')]) {
+                            script {
+                                sh('git config user.email bpg-pipeline-cwt@carlsonwagonlit.com')
+                                sh('git config user.name bpg-pipeline')
+
+                                echo "USER_DEPLOYMENT_VERSION_CHOICE: ${USER_DEPLOYMENT_VERSION_CHOICE}"
+
+                                def userDeploymentVersionChoice = "${USER_DEPLOYMENT_VERSION_CHOICE}"
+                                def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
+
+                                sh("git tag ${releaseVersion} -f")
+                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
+                                }
+                            }
+                        }
                         assumeRole(env.AWS_STAGING_ROLE)
                         sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                         unsetRoleVars()
