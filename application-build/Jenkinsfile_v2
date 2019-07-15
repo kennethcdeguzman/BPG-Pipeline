@@ -565,7 +565,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         awsEnv = 'prod'
     }
     def infrastructureProps = loadProperties(workspace + '/application-build/', env.INFRASTRUCTURE_PROPERTIES_FILE)
-
+    println 'infraProp :'+ infrastructureProps
     def jaegerCollectorHosts = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR}.${awsEnv}"]
     def fluentdPrimaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR}.${currEnv}"]
     def fluentdPrimaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR}.${currEnv}"]
