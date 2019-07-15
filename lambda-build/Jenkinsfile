@@ -37,6 +37,11 @@ pipeline {
     }
     stages {
         stage('Declarative: Checkout SCM - Service') {
+            when {
+                expression {
+                    return params.DEPLOY_TO_DEV
+                }
+            }
             steps {
                 script {
                     sh "mkdir $params.APPLICATION_NAME"
@@ -91,9 +96,9 @@ pipeline {
                                 sh('git config user.email bpg-pipeline-cwt@carlsonwagonlit.com')
                                 sh('git config user.name bpg-pipeline')
 
-                                echo "USER_DEPLOYMENT_VERSION_CHOICE: ${tagVersion}"
+                                def userDeploymentVersionChoice = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
 
-                                def userDeploymentVersionChoice = "${tagVersion}"
+                                echo "USER_DEPLOYMENT_VERSION_CHOICE:" userDeploymentVersionChoice
                                 def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
                                 sh("git tag ${releaseVersion} -f")
