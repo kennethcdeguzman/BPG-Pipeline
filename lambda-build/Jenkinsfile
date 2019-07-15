@@ -109,9 +109,9 @@ pipeline {
                         assumeRole(env.AWS_STAGING_ROLE)
                         sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                         unsetRoleVars()
-                        def envPrefix = prod
-                        def envPrefix = !envPrefix.equals('prod') ? "${envPrefix}-" : ""
-                        def fullBucketName = envPrefix + bucketName
+                        envPrefix = prod
+                        envPrefix = !envPrefix.equals('prod') ? "${envPrefix}-" : ""
+                        fullBucketName = envPrefix + bucketName
                         assumeRole(env.AWS_PROD_ROLE)
                         sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                         unsetRoleVars()
@@ -119,9 +119,9 @@ pipeline {
                  def envPrefix = dev
                  def fullBucketName = envPrefix + bucketName
                  sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
-                 def envPrefix = test
-                 def fullBucketName = envPrefix + bucketName
-                sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
+                 envPrefix = test
+                 fullBucketName = envPrefix + bucketName
+                 sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                 }
             }
         }
