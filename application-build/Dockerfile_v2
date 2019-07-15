@@ -9,7 +9,7 @@ ENV LOG_DIR /app/log
 
 COPY .keystore /root/
 
-COPY fluent.conf /fluentd/etc/fluent.conf
+COPY $custom_Fluentd_Path /fluentd/etc/fluent.conf
 
 COPY logback-spring.xml /opt/services/lib/
 
