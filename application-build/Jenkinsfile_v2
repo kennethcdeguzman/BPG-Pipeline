@@ -175,7 +175,6 @@ pipeline {
                             }
                             // sh "ls build/libs"
                         }
-                        def fluentConfPath =(fileExists(workspace + '/' + buildDir + '/fluent.conf') ? './' + buildDir + '/fluent.conf' : env.DEFAULT_FLUENTD_CONFIG)
                         if (fileExists(workspace + '/' + buildDir + '/fluent.conf')) {
                             sh "/usr/bin/mv -f ./" + buildDir + "/fluent.conf " + env.WORKSPACE +"/application-build/fluent.conf"
                         }

@@ -66,7 +66,6 @@ pipeline {
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
                         String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         String artifactName = getArtifactName(appName)
-                        def bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
                         echo 'tagVersion : ' + tagVersion
@@ -89,6 +88,7 @@ pipeline {
             }
              steps {
                 script {
+                    def bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
                     if (params.GIT_POINTER.equals('develop') || ('master')) {
                         dir(params.APPLICATION_NAME) {
                             withCredentials([usernamePassword(credentialsId: env.GIT_CREDENTIALSID, passwordVariable: 'GIT_PASSWORD', usernameVariable: 'GIT_USERNAME')]) {
@@ -101,19 +101,9 @@ pipeline {
                                 echo "USER_DEPLOYMENT_VERSION_CHOICE: ${userDeploymentVersionChoice}"
                                 def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
-                                sh("git tag 0.0.7 -f")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.1")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.2")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.3")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.4")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.5")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.6")
-                                sh("git tag -d 0.0.1")
-                                sh("git tag -d 0.0.2")
-                                sh("git tag -d 0.0.3")
-                                sh("git tag -d 0.0.4")
-                                sh("git tag -d 0.0.5")
-                                sh("git tag -d 0.0.6")
+                                sh("git tag 0.0.1 -f")
+                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.7")
+                                sh("git tag -d 0.0.7")
                                 sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
                                 }
                             }
