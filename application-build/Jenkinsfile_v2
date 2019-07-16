@@ -175,8 +175,8 @@ pipeline {
                             }
                             // sh "ls build/libs"
                         }
-                        if (fileExists(workspace + '/' + buildDir + '/fluent.conf')) {
-                            sh "/usr/bin/mv -f ./" + buildDir + "/fluent.conf " + env.WORKSPACE +"/application-build/fluent.conf"
+                        if (fileExists(workspace + '/fluent.conf')) {
+                            sh "/usr/bin/mv -f " + buildDir + "/fluent.conf " + env.WORKSPACE +"/application-build/fluent.conf"
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
