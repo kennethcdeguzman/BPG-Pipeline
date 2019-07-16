@@ -101,27 +101,27 @@ pipeline {
                                 echo "USER_DEPLOYMENT_VERSION_CHOICE: ${userDeploymentVersionChoice}"
                                 def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
-                                sh("git tag 0.0.1 -f")
+                                sh("git tag 0.0.2 -f")
                                 sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
                                 }
                             }
                         }
-                        def envPrefix = staging
+                        def envPrefix = env.ENV_STAGING
                         def fullBucketName = envPrefix + bucketName
                         assumeRole(env.AWS_STAGING_ROLE)
                         sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                         unsetRoleVars()
-                        envPrefix = prod
+                        envPrefix = env.ENV_PROD
                         envPrefix = !envPrefix.equals('prod') ? "${envPrefix}-" : ""
                         fullBucketName = envPrefix + bucketName
                         assumeRole(env.AWS_PROD_ROLE)
                         sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                         unsetRoleVars()
                     }
-                 def envPrefix = dev
+                 def envPrefix = env.ENV_DEV
                  def fullBucketName = envPrefix + bucketName
                  sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
-                 envPrefix = test
+                 envPrefix = env.ENV_TEST
                  fullBucketName = envPrefix + bucketName
                  sh '/usr/bin/aws s3 s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                 }
