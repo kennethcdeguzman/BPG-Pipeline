@@ -14,6 +14,8 @@ pipeline {
         CWT_GIT_URL = "https://${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/"
         GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
         AWS_REGION = 'us-west-2'
+        AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+        AWS_PROD_ROLE = credentials('jenkins-role')
         GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR = 'projectBuildDirectory'
         GRADLE_PROPERTIES_FILE = 'gradle.properties'
         GRADLE_PROPERTIES_KEY_ARTIFACT_BUILD_DIR = 'artifactBuildDirectory'
