@@ -176,8 +176,11 @@ pipeline {
                             // sh "ls build/libs"
                         }
                         def fluentConfPath =(fileExists(workspace + '/' + buildDir + '/fluent.conf') ? './' + buildDir + '/fluent.conf' : env.DEFAULT_FLUENTD_CONFIG)
+                        if (fileExists(workspace + '/' + buildDir + '/fluent.conf') {
+                            sh "/usr/bin/mv -f ./" + buildDir + "/fluent.conf" env.WORKSPACE + "/application-build/fluent.conf"
+                        }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
-                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory, fluentConfPath)
+                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
                         sh "docker push ${ecrURL}/${appName}:${tagVersion}"
                     }
@@ -749,9 +752,9 @@ def removeSnapshots(String tag) {
     return stringBuilder.toString()
 }
 
-def buildAndTagDockerImage(String imageName, String tag, String ecrURL, String gradleBuildFileDir, String appDirectory, String fluentConfigPath) {
+def buildAndTagDockerImage(String imageName, String tag, String ecrURL, String gradleBuildFileDir, String appDirectory) {
     echo 'Preparing docker container...'
-    sh "docker build --no-cache --build-arg App_Name=${imageName} --build-arg App_Version=${tag} --build-arg App_Directory=${appDirectory} --build-arg Fluentd_Path=${fluentConfigPath} -t ${ecrURL}/${imageName}:${tag} ${gradleBuildFileDir}"
+    sh "docker build --no-cache --build-arg App_Name=${imageName} --build-arg App_Version=${tag} --build-arg App_Directory=${appDirectory} -t ${ecrURL}/${imageName}:${tag} ${gradleBuildFileDir}"
 }
 
 def isECRImageTagExist(String region, String registryId, String repository, String tag) {
