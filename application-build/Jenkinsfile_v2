@@ -177,7 +177,7 @@ pipeline {
                         }
                         def fluentConfPath =(fileExists(workspace + '/' + buildDir + '/fluent.conf') ? './' + buildDir + '/fluent.conf' : env.DEFAULT_FLUENTD_CONFIG)
                         if (fileExists(workspace + '/' + buildDir + '/fluent.conf') {
-                            sh "/usr/bin/mv -f ./" + buildDir + "/fluent.conf" env.WORKSPACE + "/application-build/fluent.conf"
+                            sh "/usr/bin/mv -f ./" + buildDir + "/fluent.conf " + env.WORKSPACE +"/application-build/fluent.conf"
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
