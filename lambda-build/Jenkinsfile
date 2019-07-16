@@ -199,3 +199,6 @@ def assumeRole(String roleARN) {
     """
 }
 
+def convertToJSON(String response) {
+    return new JsonSlurperClassic().parseText(response)
+}
