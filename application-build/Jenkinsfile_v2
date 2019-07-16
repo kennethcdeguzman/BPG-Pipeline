@@ -85,7 +85,7 @@ pipeline {
         DEFAULT_TASK_NUMBER_PERF = 1
         DEFAULT_TASK_NUMBER_PROD = 2
         DEFAULT_APP_START_UP_ARGS = ' '
-        DEFAULT_FLUENTD_CONFIG = "./fluentd.conf"
+        DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
     }
 
     options {
