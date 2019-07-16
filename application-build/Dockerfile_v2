@@ -4,12 +4,13 @@ ARG App_Name
 ARG App_Version
 ARG SSL_Port
 ARG App_Directory
+ARG Fluentd_Path
 
 ENV LOG_DIR /app/log
 
 COPY .keystore /root/
 
-COPY $custom_Fluentd_Path /fluentd/etc/fluent.conf
+COPY $Fluentd_Path /fluentd/etc/fluent.conf
 
 COPY logback-spring.xml /opt/services/lib/
 
