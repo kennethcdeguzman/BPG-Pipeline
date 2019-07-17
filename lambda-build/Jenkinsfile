@@ -30,14 +30,14 @@ pipeline {
     parameters {
         string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
-        booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Build and push to S3')
+        booleanParam(name: 'BUILD_AND_PUSH_TO_S3', defaultValue: true, description: 'Build and push to S3')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
     }
     stages {
         stage('Declarative: Build and Push to S3') {
             when {
                 expression {
-                    return params.DEPLOY_TO_DEV
+                    return params.BUILD_AND_PUSH_TO_S3
                 }
             }
             steps {
@@ -64,6 +64,7 @@ pipeline {
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
                         String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         String artifactName = getArtifactName(appName)
+                        String bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
                         echo 'tagVersion : ' + tagVersion
