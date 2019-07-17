@@ -75,7 +75,7 @@ pipeline {
                             sh "./gradlew -version"
                             sh "./gradlew clean build --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                         }
-                        exportToS3(appName, tagVersion, buildDir, bucketName, gitPointer, artifactName)
+                        exportToS3(appName, tagVersion, appDirectory, bucketName, gitPointer, artifactName)
                     }
                 }
             }
@@ -102,12 +102,12 @@ def exportToS3(String applicationName, String version, String buildDir, String b
         def envPrefix = currEnv.equals('prod') ? "" : "${currEnv}-"
         def fullBucketName = "${envPrefix}"+bucketName
         if (currEnv.equals('dev')|| ('test')) {
-            sh '/usr/bin/aws  s3api put-object --bucket '+fullBucketName+' --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar'
+            sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar"
         }
 	def role = 'AWS'+currEnv+'ROLE';
         if (gitBranchName.equals('develop') || ('master')) {
             assumeRole(env[role])
-            sh '/usr/bin/aws  s3api put-object --bucket '+fullBucketName+' --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar'
+            sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar"
             unsetRoleVars()
         }
     }
