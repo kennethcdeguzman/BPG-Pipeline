@@ -89,7 +89,7 @@ pipeline {
     }
 
     options {
-        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '5'))
+        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '15'))
     }
 
     parameters {
