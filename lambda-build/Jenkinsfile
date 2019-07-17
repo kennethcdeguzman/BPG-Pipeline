@@ -64,7 +64,7 @@ pipeline {
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
                         String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         String artifactName = getArtifactName(appName)
-                        String bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
+                        String bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] != null ?:env.DEFAULT_BUCKET_NAME
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
                         echo 'tagVersion : ' + tagVersion
@@ -74,8 +74,8 @@ pipeline {
                             sh "chmod +x gradlew"
                             sh "./gradlew -version"
                             sh "./gradlew clean build --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
-                            exportToS3(appName, tagVersion, buildDir, bucketName, gitPointer, artifactName)
                         }
+                        exportToS3(appName, tagVersion, buildDir, bucketName, gitPointer, artifactName)
                     }
                 }
             }
