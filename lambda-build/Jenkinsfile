@@ -99,7 +99,7 @@ pipeline {
 def exportToS3(String applicationName, String version, String buildDir, String bucketName, String gitBranchName, String artifactName) {
     envs = ["dev", "test", "staging", "prod"]
     envs.each{currEnv->
-        def envPrefix = envs[i].equals('prod') ? "" : "${currEnv}-"
+        def envPrefix = currEnv.equals('prod') ? "" : "${currEnv}-"
         def fullBucketName = "${envPrefix}"+bucketName
         if (currEnv.equals('dev')|| ('test')) {
             sh '/usr/bin/aws  s3api put-object --bucket '+fullBucketName+' --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar'
