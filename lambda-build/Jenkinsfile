@@ -106,6 +106,8 @@ def exportToS3(String applicationName, String version, String buildDir, String b
         }
 	def role = "AWS_${currEnv}_ROLE".toUpperCase()
         if (gitBranchName.equals('develop') || ('master')) {
+            println 'env[role]: ' + role
+            println 'arn: ' + env.AWS_PROD_ROLE
             assumeRole(env[role])
             sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar"
             unsetRoleVars()
