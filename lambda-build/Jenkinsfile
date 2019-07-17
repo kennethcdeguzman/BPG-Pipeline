@@ -30,15 +30,11 @@ pipeline {
     parameters {
         string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
         string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
-        booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
+        booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Build and push to S3')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
-        booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
-        booleanParam(name: 'DEPLOY_TO_PERF', defaultValue: false, description: 'Deploy to Perf Environment?')
-        booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
-        booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
     }
     stages {
-        stage('Declarative: Application Build') {
+        stage('Declarative: Build and Push to S3') {
             when {
                 expression {
                     return params.DEPLOY_TO_DEV
@@ -77,58 +73,9 @@ pipeline {
                             sh "chmod +x gradlew"
                             sh "./gradlew -version"
                             sh "./gradlew clean build --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+                            exportToS3(appName, tagVersion, buildDir, bucketName, gitPointer, artifactName)
                         }
                     }
-                }
-            }
-        }
-        stage('Copying the artifact to s3') {
-            when {
-                expression {
-                    return params.DEPLOY_TO_DEV
-                }
-            }
-             steps {
-                script {
-                    String bucketName = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME] == "" ? env.DEFAULT_BUCKET_NAME : GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_BUCKET_NAME]
-                    String appName = params.APPLICATION_NAME
-                    if (params.GIT_POINTER.equals('develop') || ('master')) {
-                        dir(params.APPLICATION_NAME) {
-                            withCredentials([usernamePassword(credentialsId: env.GIT_CREDENTIALSID, passwordVariable: 'GIT_PASSWORD', usernameVariable: 'GIT_USERNAME')]) {
-                            script {
-                                sh('git config user.email bpg-pipeline-cwt@carlsonwagonlit.com')
-                                sh('git config user.name bpg-pipeline')
-
-                                def userDeploymentVersionChoice = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
-
-                                echo "USER_DEPLOYMENT_VERSION_CHOICE: ${userDeploymentVersionChoice}"
-                                def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
-
-                                sh("git tag 0.0.1 -f")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --delete 0.0.2")
-                                sh("git tag -d 0.0.2")
-                                sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
-                                }
-                            }
-                        }
-                        def envPrefix = env.ENV_STAGING
-                        def fullBucketName = "${envPrefix}-"+bucketName
-                        assumeRole(env.AWS_STAGING_ROLE)
-                        sh '/usr/bin/aws s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
-                        unsetRoleVars()
-                        envPrefix = env.ENV_PROD
-                        envPrefix = !envPrefix.equals('prod') ? "${envPrefix}-" : ""
-                        fullBucketName = "${envPrefix}"+bucketName
-                        assumeRole(env.AWS_PROD_ROLE)
-                        sh '/usr/bin/aws s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
-                        unsetRoleVars()
-                    }
-                 def envPrefix = env.ENV_DEV
-                 def fullBucketName = "${envPrefix}-"bucketName
-                 sh '/usr/bin/aws s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
-                 envPrefix = env.ENV_TEST
-                 fullBucketName = "${envPrefix}-"bucketName
-                 sh '/usr/bin/aws  s3api put-object --bucket '+fullBucketName+' --key '+appName+' --body ${appDirectory}/${imageName}'
                 }
             }
         }
@@ -144,6 +91,23 @@ pipeline {
         }
         failure {
             echo "failure!"
+        }
+    }
+}
+
+def exportToS3(String applicationName, String version, String buildDir, String bucketName, String gitBranchName, String artifactName) {
+    envs = ["dev", "test", "staging", "prod"]
+    envs.each{currEnv->
+        def envPrefix = envs[i].equals('prod') ? "" : "${currEnv}-"
+        def fullBucketName = "${envPrefix}"+bucketName
+        if (currEnv.equals('dev')|| ('test')) {
+            sh '/usr/bin/aws  s3api put-object --bucket '+fullBucketName+' --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar'
+        }
+	def role = 'AWS'+currEnv+'ROLE';
+        if (gitBranchName.equals('develop') || ('master')) {
+            assumeRole(env[role])
+            sh '/usr/bin/aws  s3api put-object --bucket '+fullBucketName+' --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar'
+            unsetRoleVars()
         }
     }
 }
