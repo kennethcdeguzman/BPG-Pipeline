@@ -75,15 +75,11 @@ pipeline {
         INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryPort'
         INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER = 'bpg-int.loadBalancer'
 
-        DEFAULT_CONTAINER_CPU_SHARES = '0'
-        DEFAULT_CONTAINER_MEM_LIMIT = '0'
-        DEFAULT_CONTAINER_MEM_RESERVATION = '0'
-        DEFAULT_TASK_MEM_LIMIT_VALUE = 0
-        DEFAULT_TASK_NUMBER_DEV = 1
-        DEFAULT_TASK_NUMBER_TEST = 1
-        DEFAULT_TASK_NUMBER_STAGING = 1
-        DEFAULT_TASK_NUMBER_PERF = 1
-        DEFAULT_TASK_NUMBER_PROD = 2
+        DEFAULT_CONTAINER_CPU_SHARES = '256'
+        DEFAULT_CONTAINER_MEM_LIMIT = '720'
+        DEFAULT_CONTAINER_MEM_RESERVATION = '512'
+        DEFAULT_TASK_MEM_LIMIT_VALUE = '720'
+        DEFAULT_TASK_CPU_LIMIT_VALUE = '256'
         DEFAULT_APP_START_UP_ARGS = ' '
         DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
     }
@@ -563,6 +559,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def memLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_LIMIT
     def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
     def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
+    def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
+    def taskMemLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
 
     def awsEnv = 'non-prod'
     if (currEnv == 'prod') {
@@ -624,33 +622,11 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
         sh 'cat ' + dockerComposeFile
 
-        sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cli-input-json file://'+dockerComposeFile
+        sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cpu '+taskCPULimit+' --memory '+taskMemLimit+' --cli-input-json file://'+dockerComposeFile
 
         sh '/usr/bin/aws ecs update-service --service ' + appName + ' --cluster ' + cluster + ' --region '+awsRegion+ ' --task-definition ' +envPrefix+ appName
     }
 }
-
-def scaleService(taskCount, desiredRunningCount, deploymentMinHealthyPercent, dockerComposeFile, ecsParamsFile, awsRegion, cluster, applicationName, deploymentTimeout) {
-  int desiredTaskCount = taskCount
-  int currentRunningCount = desiredRunningCount
-
-  if (desiredTaskCount != currentRunningCount) {
-      if (desiredTaskCount == 1) {
-        println('setting deploymentMinHealthyPercent to 0 since taskCount is reduced to 1')
-        deploymentMinHealthyPercent = DEPLOYMENT_MIN_PERCENT
-      }
-      sh '/usr/local/bin/ecs-cli compose --file ' + dockerComposeFile +
-              ' --ecs-params ' + ecsParamsFile +
-              ' --region ' + awsRegion +
-              ' --cluster ' + cluster +
-              ' --project-name ' + applicationName +
-              ' service scale ' + desiredTaskCount +
-              ' --deployment-min-healthy-percent ' + deploymentMinHealthyPercent +
-              ' --deployment-max-percent ' + DEPLOYMENT_MAX_PERCENT +
-              ' --timeout ' + deploymentTimeout
-  }
-}
-
 
 def assumeRole(String roleARN) {
     script {
