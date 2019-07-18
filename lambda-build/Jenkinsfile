@@ -22,14 +22,14 @@ pipeline {
         GRADLE_PROPERTIES_KEY_PROJECT_MAIN_MODULE = 'projectMainModule'
         GRADLE_PROPERTIES_KEY_PROJECT_VERSION = 'projectVersion'
 
-        DEFAULT_BUCKET_NAME = 'lambda-artifacts'
+        DEFAULT_BUCKET_NAME = 'bpg-lambda-artifacts'
     }
     options {
         buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '5'))
     }
     parameters {
-        string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
-        string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
+        choice(name: 'APPLICATION_NAME', choices: ["${env.APPLICATION_NAME}"], description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
         booleanParam(name: 'BUILD_AND_PUSH_TO_S3', defaultValue: true, description: 'Build and push to S3')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
     }
