@@ -46,7 +46,8 @@
         }
       ],
       "image": "$REGISTRY_ID.$ECR_HOST/$SERVICE_NAME:$TAG_VERSION",
-      "memoryReservation": 512,
+      "memoryReservation": $MEM_RESERVATION,
+      "memory": $MEM_LIMIT,
       "extraHosts": [
         {
           "hostname": "zookeeper-1",

@@ -85,13 +85,13 @@ pipeline {
     }
 
     options {
-        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '5'))
+        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '15'))
     }
 
     parameters {
-        string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
-        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: 'SAAC_Migrations', description: 'BPG pipeline branch')
-        string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
+    	choice(name: 'APPLICATION_NAME', choices: ["${env.APPLICATION_NAME}"], description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: "${env.BPG_PIPELINE_BRANCH}", description: 'BPG pipeline branch')
+        string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
@@ -152,10 +152,20 @@ pipeline {
                         echo 'mainModule : ' + artifactName
 
                         sh 'cp ~jenkins/userContent/.keystore ' + buildDir + '/'
-                        sh 'cat ' + env.WORKSPACE + '/application-build/fluent.conf | sed "s|\\$match_pattern|' + appName + '|g;" > ' + buildDir + '/fluent.conf'
+                        sh "ls ${buildDir}"
+                        if (fileExists(buildDir + '/fluent.conf')) {
+                            sh "echo 'Custom fluent.conf found.'"
+                            sh "cat " + buildDir + "/fluent.conf "
+                            //sh "cp " + buildDir + "/fluent.conf " + env.WORKSPACE +"/application-build/fluent.conf"
+                        }
+                        else{
+                            sh "echo 'No custom fluent.conf found.'"
+                            sh 'cat ' + env.WORKSPACE + '/application-build/fluent.conf | sed "s|\\$match_pattern|' + appName + '|g;" > ' + buildDir + '/fluent.conf'
+                        }
+
                         sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint_v2.sh ' + buildDir + '/'
                         sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring.xml'
-			    sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
+			            sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
 
                         sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile_v2 | sed "s|\\$App_Name|' + artifactName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
                         sh 'cat ' + buildDir + '/Dockerfile'
@@ -170,9 +180,6 @@ pipeline {
                             	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                             }
                             // sh "ls build/libs"
-                        }
-                        if (fileExists(workspace + '/' + buildDir + '/fluent.conf')) {
-                            sh "/usr/bin/mv -f ./" + buildDir + "/fluent.conf " + env.WORKSPACE +"/application-build/fluent.conf"
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
@@ -549,7 +556,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     println 'workspace: ' + workspace
     println 'tagVersion: ' + tagVersion
-    def deploymentProps = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/env.DEPLOYMENT_PROPERTIES_FILE') ? loadProperties(workspace + '/application-build/deployment-configurations/' + appName, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
+    def deploymentProps = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + appName, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
     println 'deploymentProps :'+ deploymentProps
     def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
     def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
