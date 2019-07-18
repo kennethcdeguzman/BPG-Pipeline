@@ -103,8 +103,7 @@ def exportToS3(String applicationName, String version, String buildDir, String b
         def fullBucketName = "${envPrefix}"+bucketName
         if (currEnv.equals('dev')|| ('test')) {
             sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName} --body ${buildDir}/${artifactName}-${version}.jar"
-        }
-        else {
+        } else {
             if (gitBranchName.equals('develop') || ('master')) {
                 println 'env[role]: ' + role
                 println 'arn: ' + env.AWS_PROD_ROLE
