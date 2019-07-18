@@ -89,9 +89,9 @@ pipeline {
     }
 
     parameters {
-        string(name: 'APPLICATION_NAME', defaultValue: '', description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
-        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: 'SAAC_Migrations', description: 'BPG pipeline branch')
-        string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
+    	choice(name: 'APPLICATION_NAME', choices: ["${env.APPLICATION_NAME}"], description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: "${env.BPG_PIPELINE_BRANCH}", description: 'BPG pipeline branch')
+        string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
@@ -556,7 +556,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     println 'workspace: ' + workspace
     println 'tagVersion: ' + tagVersion
-    def deploymentProps = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/env.DEPLOYMENT_PROPERTIES_FILE') ? loadProperties(workspace + '/application-build/deployment-configurations/' + appName, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
+    def deploymentProps = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + appName, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
     println 'deploymentProps :'+ deploymentProps
     def port = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT}"]
     def sslPort = appName.equals(KAFKA_QA_TOOL) ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}.${currEnv}"] : deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
