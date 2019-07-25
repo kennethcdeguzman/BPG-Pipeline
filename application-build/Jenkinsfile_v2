@@ -609,7 +609,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
                 's|\\$AWS_REGION|' + awsRegion + '|g;' +
                 's|\\$NON_SSL_PORT|' + port + '|g;' +
-                's|\\$SSL_PORT|' + sslPort + '|g;' +
+                's|\\$SSL_PORT|' + 8443 + '|g;' +
                 's|\\$MEM_LIMIT|' + memLimit + '|g;' +
                 's|\\$MEM_RESERVATION|' + memReservation + '|g;' +
                 's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
