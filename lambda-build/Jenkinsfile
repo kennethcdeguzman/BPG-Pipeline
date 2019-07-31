@@ -104,11 +104,10 @@ def exportToS3(String applicationName, String version, String buildDir, String b
         if (currEnv == 'dev' || currEnv == 'test') {
             sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName}/${artifactName}-${version}.jar --body ${buildDir}/${artifactName}-${version}.jar"
         } else {
+            def role = "AWS_${currEnv}_ROLE".toUpperCase()
             if (gitBranchName.equals('develop') || gitBranchName.equals('master')) {
-                def role = "AWS_${currEnv}_ROLE".toUpperCase()
-                println 'env[role]: ' + role
-                println 'arn: ' + env.AWS_PROD_ROLE
-                assumeRole(env[role])
+                println "env.${role}"
+                assumeRole(env."${role}")
                 sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName}/${artifactName}-${version}.jar --body ${buildDir}/${artifactName}-${version}.jar"
                 unsetRoleVars()
             }
