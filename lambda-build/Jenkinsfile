@@ -99,7 +99,7 @@ pipeline {
 def exportToS3(String applicationName, String version, String buildDir, String bucketName, String gitBranchName, String artifactName) {
     envs = ["dev", "test", "staging", "prod"]
     envs.each{currEnv->
-        println 'Env is: 'currEnv
+        println 'Env is: ' + currEnv
         def envPrefix = currEnv.equals('prod') ? "" : "${currEnv}-"
         def fullBucketName = "${envPrefix}"+bucketName
         if (currEnv == 'dev' || currEnv == 'test') {
