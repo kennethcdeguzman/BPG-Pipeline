@@ -102,7 +102,7 @@ def exportToS3(String applicationName, String version, String buildDir, String b
         println 'Env is: 'currEnv
         def envPrefix = currEnv.equals('prod') ? "" : "${currEnv}-"
         def fullBucketName = "${envPrefix}"+bucketName
-        if (currEnv.equals('dev') || currEnv.equals('test')) {
+        if (currEnv == 'dev' || currEnv == 'test') {
             sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName}/${artifactName}-${version}.jar --body ${buildDir}/${artifactName}-${version}.jar"
         } else {
             if (gitBranchName.equals('develop') || gitBranchName.equals('master')) {
