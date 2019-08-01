@@ -382,7 +382,7 @@ pipeline {
                             def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
                             sh("git tag ${releaseVersion} -f")
-                            sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
+                            sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME}.git --tags")
                         }
                     }
                 }
