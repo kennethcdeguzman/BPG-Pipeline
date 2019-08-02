@@ -328,7 +328,7 @@ pipeline {
             }
             when {
                 expression {
-                    return params.DEPLOY_TO_STAGING
+                    return params.DEPLOY_TO_TEST
                 }
             }
             steps {
@@ -366,7 +366,7 @@ pipeline {
         stage('Git Tag') {
             when {
                 expression {
-                    return params.DEPLOY_TO_STAGING
+                    return params.DEPLOY_TO_TEST
                 }
             }
             steps {
@@ -469,7 +469,7 @@ pipeline {
             }
             when {
                 expression {
-                    return params.DEPLOY_TO_PROD
+                    return params.DEPLOY_TO_STAGING
                 }
             }
             steps {
