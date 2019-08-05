@@ -80,7 +80,6 @@ pipeline {
         string(name: 'BPG_PIPELINE_BRANCH', defaultValue: 'SAAC_Migrations', description: 'BPG pipeline branch')
         string(name: 'GIT_POINTER', defaultValue: 'master', description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
-        string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
@@ -625,10 +624,6 @@ def loadDeploymentProperties(String path, String file) {
 }
 
 def runRobotTest(currEnv, appName, tagName) {
-    if(params.DELAY_BEFORE_REGRESSION.toInteger() != 0) {
-        println('sleeping for ' + params.DELAY_BEFORE_REGRESSION.toInteger() + ' minutes')
-        sleep(params.DELAY_BEFORE_REGRESSION.toInteger())
-    }
     def passKey = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY]
     def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
     def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
