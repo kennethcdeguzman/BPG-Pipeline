@@ -567,7 +567,9 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def contextPath = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] : ''
     def cpuShares = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES}.${currEnv}"] ?: env.DEFAULT_CONTAINER_CPU_SHARES
     def memLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_LIMIT
+    println 'memLimit value = ' + memLimit
     def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
+    println 'memReservation value = ' + memReservation
     def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
     def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
     def taskMemLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
