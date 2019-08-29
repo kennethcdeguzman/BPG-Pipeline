@@ -11,7 +11,7 @@ chmod -R 777 /app/log
 
 nohup fluentd --setup ./fluent
 
-nohup fluentd -c /fluentd/etc/fluent.conf -vv &
+nohup fluentd -c /fluentd/etc/fluent.conf -qq &
 
 nohup /go/bin/agent-linux --collector.host-port ${JAEGER_COLLECTOR_HOSTS} --discovery.conn-check-timeout 20000ms &
 

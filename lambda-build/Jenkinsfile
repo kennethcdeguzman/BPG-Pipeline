@@ -97,17 +97,17 @@ pipeline {
 }
 
 def exportToS3(String applicationName, String version, String buildDir, String bucketName, String gitBranchName, String artifactName) {
-    envs = ["dev", "test", "staging", "prod"]
+    def envs = ["dev", "test", "staging", "prod"]
     envs.each{currEnv->
         def envPrefix = currEnv.equals('prod') ? "" : "${currEnv}-"
         def fullBucketName = "${envPrefix}"+bucketName
-        if (currEnv.equals('dev')|| ('test')) {
+        if (currEnv == 'dev' || currEnv == 'test') {
             sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName}/${artifactName}-${version}.jar --body ${buildDir}/${artifactName}-${version}.jar"
         } else {
-            if (gitBranchName.equals('develop') || ('master')) {
-                println 'env[role]: ' + role
-                println 'arn: ' + env.AWS_PROD_ROLE
-                assumeRole(env[role])
+            def role = "AWS_${currEnv}_ROLE".toUpperCase()
+            if (gitBranchName.equals('develop') || gitBranchName.equals('master')) {
+                println "env.${role}"
+                assumeRole(env."${role}")
                 sh "/usr/bin/aws  s3api put-object --bucket ${fullBucketName} --key ${applicationName}/${artifactName}-${version}.jar --body ${buildDir}/${artifactName}-${version}.jar"
                 unsetRoleVars()
             }

@@ -47,7 +47,7 @@ pipeline {
         GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT = 'robotConfigSalt'
         GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS = 'robotTestReportRecipients'
         GRADLE_PROPERTIES_KEY_ARTIFACT_BUILD_DIR = 'artifactBuildDirectory'
-        
+
         DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME = 'clusterName'
         DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH = 'contextPath'
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT = 'containerPort'
@@ -145,9 +145,9 @@ pipeline {
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
                         String appDirectory = getArtifactBuildDir('build/libs')
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() 
+                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
                         String artifactName = getArtifactName(appName)
-                        
+
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
                         echo 'tagVersion : ' + tagVersion
@@ -384,7 +384,7 @@ pipeline {
                             def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
 
                             sh("git tag ${releaseVersion} -f")
-                            sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
+                            sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME}.git --tags")
                         }
                     }
                 }
@@ -537,15 +537,18 @@ pipeline {
 
     post {
         always {
-            echo "Wipe the workspace!"
+          echo "Archiving JUnit Test Results"
             junit testResults: 'build/test-results/test/*.xml,**/build/test-results/test/*.xml,**/target/surefire-reports/*.xml', allowEmptyResults: true
-            cleanWs()
         }
         success {
             echo "success!"
         }
         failure {
             echo "failure!"
+        }
+        cleanup {
+          echo "Wipe the workspace!"
+          cleanWs()
         }
     }
 }
