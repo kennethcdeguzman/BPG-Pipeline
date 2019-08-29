@@ -668,7 +668,7 @@ def loadProperties(String path, String file) {
 
 def runRobotTest(currEnv, appName, tagName) {
     if(params.DELAY_BEFORE_REGRESSION.toInteger() != 0) {
-        println('sleeping for ' + params.DELAY_BEFORE_REGRESSION.toInteger() + ' minutes')
+        println('sleeping for ' + params.DELAY_BEFORE_REGRESSION.toInteger() + ' seconds')
         sleep(params.DELAY_BEFORE_REGRESSION.toInteger())
     }
     def passKey = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY]
