@@ -703,7 +703,7 @@ def runRobotTest(currEnv, appName, tagName) {
                   otherFiles       : ''])
 
             emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
-            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com,kennetharnold.deguzman@carlsonwagonlit.com' + mailReceipients, subject: emailSubject, body: emailBody)
+            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com,kennetharnold.deguzman@carlsonwagonlit.com,' + mailReceipients, subject: emailSubject, body: emailBody)
         }
     }
 }
