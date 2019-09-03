@@ -628,7 +628,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$FLUENTD_PRIMARY_HOST|' + fluentdPrimaryHost + '|g;' +
                 's|\\$FLUENTD_PRIMARY_PORT|' + fluentdPrimaryPort + '|g;' +
                 's|\\$FLUENTD_SECONDARY_HOST|' + fluentdSecondaryHost + '|g;' +
-                's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g" > ' + dockerComposeFile
+                's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g;' + 
+                's|\\$CONTEXT_PATH|' + contextPath + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
 
