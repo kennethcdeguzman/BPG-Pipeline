@@ -43,6 +43,26 @@
         {
           "name": "ARTIFACT_NAME",
           "value": "$ARTIFACT_NAME"
+        },
+        {
+          "name": "SERVICE_$SSL_PORT_NAME",
+          "value": "$APPLICATION_NAME"
+        },
+                {
+          "name": "SERVICE_$SSL_PORT_SNI",
+          "value": "enable"
+        },
+        {
+          "name": "SERVICE_$SSL_PORT_CHECK_TCP",
+          "value": "true"
+        },
+        {
+          "name": "SERVICE_$SSL_PORT_CHECK_HTTPS",
+          "value": "$CONTEXT_PATH/admin/health"
+        },
+        {
+          "name": "SERVICE_$SSL_PORT_CHECK_INTERVAL",
+          "value": "15s"
         }
       ],
       "image": "$REGISTRY_ID.$ECR_HOST/$SERVICE_NAME:$TAG_VERSION",
