@@ -39,6 +39,9 @@ application-build/deployment-configurations/bpg-csp-data-access-service @jason-s
 ##bpg-csp-kafka-qa-tool codeowners
 application-build/deployment-configurations/bpg-csp-kafka-qa-tool @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @jlivelo-cwt @RalphKenneth @cwt-npunzalan @charlaysa-cwt @kenneth-deguzman-cwt-bps
 
+##bpg-csp-normalizer-rules-engine- codeowners
+application-build/deployment-configurations/bpg-csp-normalizer-rules-engine @cwtphani @prasadprabhakaran @wonleeCWT
+
 ##bpg-csp-normalizer-rules-engine-account-number codeowners
 application-build/deployment-configurations/bpg-csp-normalizer-rules-engine-account-number @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @eleanorgarcia @faustinepadit @mjgmanuel @kenneth-deguzman-cwt-bps
 
@@ -98,3 +101,9 @@ application-build/deployment-configurations/bpg-csp-queue-manager-sabre-fetcher 
 
 ##reservation-transformer codeowners
 application-build/deployment-configurations/reservation-transformer @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @kenneth-deguzman-cwt-bps
+
+##bpg-csp-normalizer-rules-engine- codeowners
+application-build/deployment-configurations/cbs-qp-notification-processor  @prasadprabhakaran @wonleeCWT
+
+##bpg-csp-normalizer-rules-engine- codeowners
+application-build/deployment-configurations/qp-workflow @prasadprabhakaran @wonleeCWT
