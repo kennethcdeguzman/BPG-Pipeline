@@ -46,7 +46,7 @@
         },
         {
           "name": "SERVICE_$SSL_PORT_NAME",
-          "value": "$APPLICATION_NAME"
+          "value": "$SERVICE_NAME"
         },
                 {
           "name": "SERVICE_$SSL_PORT_SNI",
