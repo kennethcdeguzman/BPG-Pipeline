@@ -607,7 +607,6 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         sh 'cat ' + workspace + '/application-build/docker_compose_v2.json | ' +
                 'sed "s|\\$ENVIRONMENT|' + currEnv + '|g;' +
                 's|\\$APPLICATION_NAME|' + envPrefix + appName + '|g;' +
-                's|\\$SERVICE_NAME|' + appName + '|g;' +
                 's|\\$REGISTRY_ID|' + registryId + '|g;' +
                 's|\\$ECR_HOST|' + ecrHostName + '|g;' +
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
