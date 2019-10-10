@@ -60,7 +60,6 @@ pipeline {
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES = 'container.cpuShares'
         DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT = 'task.count'
         DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS = 'applicationStartUpArgs'
-        DEPLOYMENT_PROPERTIES_KEY_DNS = 'dns'
 
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
         INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
@@ -673,11 +672,6 @@ def runRobotTest(currEnv, appName, tagName) {
     def passKey = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY]
     def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
     def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
-    def deploymentProps = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + appName, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
-    println 'deploymentProps :'+ deploymentProps
-    def dnsUrl = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_DNS}.${currEnv}"] ?: ''
-    def contextPath = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ?: ''
-    println 'host_url: ' + dnsUrl + contextPath
 
     script {
         unstash "robot-scripts"
@@ -685,7 +679,7 @@ def runRobotTest(currEnv, appName, tagName) {
         def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
         def emailBody = ''
         try {
-            sh '${ROBOT_BIN}  --variable host_url:' + dnsUrl + contextPath + ' -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' --exclude out-of-scopeORnot-ready ./'
+            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
         } catch (Exception error) {
             emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
             if (currentBuild.result == 'UNSTABLE')
@@ -702,7 +696,7 @@ def runRobotTest(currEnv, appName, tagName) {
                   otherFiles       : ''])
 
             emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
-            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com,kennetharnold.deguzman@carlsonwagonlit.com,' + mailReceipients, subject: emailSubject, body: emailBody)
+            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com,' + mailReceipients, subject: emailSubject, body: emailBody)
         }
     }
 }
