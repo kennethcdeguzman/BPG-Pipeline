@@ -614,7 +614,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$TAG_VERSION|' + tagVersion + '|g;' +
                 's|\\$AWS_REGION|' + awsRegion + '|g;' +
                 's|\\$NON_SSL_PORT|' + port + '|g;' +
-                's|\\$SSL_PORT|' + 8443 + '|g;' +
+                's|\\$SSL_PORT|' + sslPort + '|g;' +
                 's|\\$MEM_LIMIT|' + memLimit + '|g;' +
                 's|\\$MEM_RESERVATION|' + memReservation + '|g;' +
                 's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
@@ -634,8 +634,6 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$CONTEXT_PATH|' + contextPath + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
-
-        println 'taskCPULimit : ' + taskCPULimit + 'taskMemLimit : ' + taskMemLimit
 
         sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cpu '+taskCPULimit+' --memory '+taskMemLimit+' --cli-input-json file://'+dockerComposeFile
 
