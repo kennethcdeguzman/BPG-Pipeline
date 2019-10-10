@@ -676,7 +676,7 @@ def runRobotTest(currEnv, appName, tagName) {
     def deploymentProps = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + appName, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
     println 'deploymentProps :'+ deploymentProps
     def dnsUrl = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_DNS}.${currEnv}"] ?: ''
-    def contextPath = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] : ''
+    def contextPath = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ?: ''
     println 'host_url: ' + dnsUrl + contextPath
 
     script {
