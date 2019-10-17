@@ -144,7 +144,7 @@ pipeline {
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
                         String appDirectory = getArtifactBuildDir('build/libs')
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
+                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${gitPointer}"
                         String artifactName = getArtifactName(appName)
 
                         echo 'applicationName : ' + appName
