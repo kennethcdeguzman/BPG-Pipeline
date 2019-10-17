@@ -807,7 +807,7 @@ def getOptionalTasks() {
 }
 
 def doesTaskExists(String taskName) {
-	def tasks = sh(returnStdout: true, script: "./gradlew tasks --console=plain | grep -w ${taskName} | cat").trim()
+	def tasks = sh(returnStdout: true, script: "./gradlew tasks --all --console=plain | grep -w ${taskName} | cat").trim()
 	return (tasks?.trim())
 }
 
