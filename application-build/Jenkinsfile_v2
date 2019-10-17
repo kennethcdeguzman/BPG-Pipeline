@@ -144,7 +144,7 @@ pipeline {
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
                         String appDirectory = getArtifactBuildDir('build/libs')
                         String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        String tagVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${gitPointer}"
+                        String tagVersion = getBuildTagVersion(GIT_POINTER)
                         String artifactName = getArtifactName(appName)
 
                         echo 'applicationName : ' + appName
@@ -555,7 +555,7 @@ pipeline {
 def deployECRImage(String workspace, String currEnv, String registryId, String ecrHostName, String awsRegion, String sourceBranch, String deploymentTimeout, userDefinedVersionDeployment = null) {
     echo 'Deploying to ' + currEnv
     def appName = params.APPLICATION_NAME
-    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : "_" + sourceBranch.replaceAll("/", "\\-") + "_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION]
+    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : getBuildTagVersion(sourceBranch)
     def artifactName = getArtifactName(appName)
 
     println 'workspace: ' + workspace
@@ -814,4 +814,9 @@ def doesTaskExists(String taskName) {
 @NonCPS
 def convertToJSON(String response) {
     return new JsonSlurperClassic().parseText(response)
+}
+
+def getBuildTagVersion(String sourceBranch) {
+  String gitPointer = sourceBranch.replaceAll("/", "\\-")
+  return GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${gitPointer}"
 }
