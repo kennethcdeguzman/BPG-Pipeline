@@ -679,7 +679,7 @@ def runRobotTest(currEnv, appName, tagName) {
         def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
         def emailBody = ''
         try {
-            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
+            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' --exclude not-readyORout-of-scope ./'
         } catch (Exception error) {
             emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
             if (currentBuild.result == 'UNSTABLE')
