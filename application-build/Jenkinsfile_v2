@@ -182,8 +182,8 @@ pipeline {
                             // sh "ls build/libs"
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
-                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
+                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
                         sh "docker push ${ecrURL}/${appName}:${tagVersion}"
                     }
                 }
@@ -628,7 +628,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$FLUENTD_PRIMARY_HOST|' + fluentdPrimaryHost + '|g;' +
                 's|\\$FLUENTD_PRIMARY_PORT|' + fluentdPrimaryPort + '|g;' +
                 's|\\$FLUENTD_SECONDARY_HOST|' + fluentdSecondaryHost + '|g;' +
-                's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g;' + 
+                's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g;' +
                 's|\\$CONTEXT_PATH|' + contextPath + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
@@ -806,7 +806,7 @@ def getOptionalTasks() {
 }
 
 def doesTaskExists(String taskName) {
-	def tasks = sh(returnStdout: true, script: "./gradlew tasks --console=plain | grep -w ${taskName} | cat").trim()
+	def tasks = sh(returnStdout: true, script: "./gradlew tasks --all --console=plain | grep -w ${taskName} | cat").trim()
 	return (tasks?.trim())
 }
 
