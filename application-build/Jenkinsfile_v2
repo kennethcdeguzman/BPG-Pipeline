@@ -60,6 +60,7 @@ pipeline {
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES = 'container.cpuShares'
         DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT = 'task.count'
         DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS = 'applicationStartUpArgs'
+        DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS = 'jvmStartUpArgs'
 
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
         INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
@@ -82,6 +83,7 @@ pipeline {
         DEFAULT_TASK_CPU_LIMIT_VALUE = '256'
         DEFAULT_APP_START_UP_ARGS = ' '
         DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
+	DEFAULT_JVM_START_UP_ARGS = ' '
     }
 
     options {
@@ -107,6 +109,7 @@ pipeline {
         stage('Declarative: Checkout SCM - Service') {
             steps {
                 script {
+                    sh "rm -rf ./$params.APPLICATION_NAME"
                     sh "mkdir $params.APPLICATION_NAME"
                 }
                 dir(params.APPLICATION_NAME) {
@@ -569,6 +572,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def memLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_LIMIT
     def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
     def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
+    def jvmStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_JVM_START_UP_ARGS
     def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
     def taskMemLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
 
@@ -624,6 +628,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$SERVICE_NAME|' + appName + '|g;' +
                 's|\\$ARTIFACT_NAME|' + artifactName + '|g;' +
                 's|\\$JAVA_START_UP_ARGS|' + applicationStartUpArgs + '|g;' +
+                's|\\$JVM_START_UP_ARGS|' + jvmStartUpArgs + '|g;' +
                 's|\\$JAEGER_COLLECTOR_HOSTS|' + jaegerCollectorHosts + '|g;' +
                 's|\\$FLUENTD_PRIMARY_HOST|' + fluentdPrimaryHost + '|g;' +
                 's|\\$FLUENTD_PRIMARY_PORT|' + fluentdPrimaryPort + '|g;' +
