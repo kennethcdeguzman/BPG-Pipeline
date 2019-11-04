@@ -93,6 +93,7 @@ pipeline {
         string(name: 'BPG_PIPELINE_BRANCH', defaultValue: "${env.BPG_PIPELINE_BRANCH}", description: 'BPG pipeline branch')
         string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
+        string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
@@ -142,8 +143,7 @@ pipeline {
                         String appName = params.APPLICATION_NAME
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR].toString()
                         String appDirectory = getArtifactBuildDir('build/libs')
-                        String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
-                        String tagVersion = "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
+                        String tagVersion = getBuildTagVersion(GIT_POINTER)
                         String artifactName = getArtifactName(appName)
 
                         echo 'applicationName : ' + appName
@@ -165,7 +165,7 @@ pipeline {
 
                         sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint_v2.sh ' + buildDir + '/'
                         sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring.xml'
-			            sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
+			                  sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
 
                         sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile_v2 | sed "s|\\$App_Name|' + artifactName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
                         sh 'cat ' + buildDir + '/Dockerfile'
@@ -179,11 +179,10 @@ pipeline {
                             } else {
                             	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                             }
-                            // sh "ls build/libs"
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
-                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
+                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
                         sh "docker push ${ecrURL}/${appName}:${tagVersion}"
                     }
                 }
@@ -554,7 +553,7 @@ pipeline {
 def deployECRImage(String workspace, String currEnv, String registryId, String ecrHostName, String awsRegion, String sourceBranch, String deploymentTimeout, userDefinedVersionDeployment = null) {
     echo 'Deploying to ' + currEnv
     def appName = params.APPLICATION_NAME
-    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : "_" + sourceBranch.replaceAll("/", "\\-") + "_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION]
+    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : getBuildTagVersion(sourceBranch)
     def artifactName = getArtifactName(appName)
 
     println 'workspace: ' + workspace
@@ -630,7 +629,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$FLUENTD_PRIMARY_HOST|' + fluentdPrimaryHost + '|g;' +
                 's|\\$FLUENTD_PRIMARY_PORT|' + fluentdPrimaryPort + '|g;' +
                 's|\\$FLUENTD_SECONDARY_HOST|' + fluentdSecondaryHost + '|g;' +
-                's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g" > ' + dockerComposeFile
+                's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g;' +
+                's|\\$CONTEXT_PATH|' + contextPath + '|g" > ' + dockerComposeFile
 
         sh 'cat ' + dockerComposeFile
 
@@ -665,6 +665,10 @@ def loadProperties(String path, String file) {
 }
 
 def runRobotTest(currEnv, appName, tagName) {
+    if(params.DELAY_BEFORE_REGRESSION.toInteger() != 0) {
+        println('sleeping for ' + params.DELAY_BEFORE_REGRESSION.toInteger() + ' seconds')
+        sleep(params.DELAY_BEFORE_REGRESSION.toInteger())
+    }
     def passKey = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY]
     def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
     def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
@@ -675,7 +679,7 @@ def runRobotTest(currEnv, appName, tagName) {
         def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
         def emailBody = ''
         try {
-            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' ./'
+            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' --exclude not-readyORout-of-scope ./'
         } catch (Exception error) {
             emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
             if (currentBuild.result == 'UNSTABLE')
@@ -803,11 +807,16 @@ def getOptionalTasks() {
 }
 
 def doesTaskExists(String taskName) {
-	def tasks = sh(returnStdout: true, script: "./gradlew tasks --console=plain --all | grep -w ${taskName} | cat").trim()
+  def tasks = sh(returnStdout: true, script: "./gradlew tasks --all --console=plain | grep -w ${taskName} | cat").trim()
 	return (tasks?.trim())
 }
 
 @NonCPS
 def convertToJSON(String response) {
     return new JsonSlurperClassic().parseText(response)
+}
+
+def getBuildTagVersion(String sourceBranch) {
+  String gitPointer = sourceBranch.replaceAll("/", "\\-")
+  return "${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
 }
