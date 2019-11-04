@@ -165,7 +165,7 @@ pipeline {
 
                         sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint_v2.sh ' + buildDir + '/'
                         sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring.xml'
-			            sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
+			                  sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
 
                         sh 'cat ' + env.WORKSPACE + '/application-build/Dockerfile_v2 | sed "s|\\$App_Name|' + artifactName + '|g;s|\\$App_Version|' + tagVersion + '|g;" > ' + buildDir + '/Dockerfile'
                         sh 'cat ' + buildDir + '/Dockerfile'
@@ -179,7 +179,6 @@ pipeline {
                             } else {
                             	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
                             }
-                            // sh "ls build/libs"
                         }
                         def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
                         sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
@@ -817,5 +816,5 @@ def convertToJSON(String response) {
 
 def getBuildTagVersion(String sourceBranch) {
   String gitPointer = sourceBranch.replaceAll("/", "\\-")
-  return GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString() + "_${gitPointer}"
+  return "${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
 }
