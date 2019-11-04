@@ -103,7 +103,11 @@ application-build/deployment-configurations/bpg-csp-queue-manager-sabre-fetcher 
 application-build/deployment-configurations/reservation-transformer @jason-supena-cwt-bps @9arthi9an @lemuelnabong-cwt @kenneth-deguzman-cwt-bps
 
 ##bpg-csp-normalizer-rules-engine- codeowners
-application-build/deployment-configurations/cbs-qp-notification-processor  @prasadprabhakaran @wonleeCWT
+application-build/deployment-configurations/cbs-qp-notification-processor  @cwtphani @prasadprabhakaran @wonleeCWT
 
 ##bpg-csp-normalizer-rules-engine- codeowners
-application-build/deployment-configurations/qp-workflow @prasadprabhakaran @wonleeCWT
+application-build/deployment-configurations/qp-workflow @cwtphani @prasadprabhakaran @wonleeCWT
+
+##cbs-itin-event-processor codeowners
+application-build/deployment-configurations/cbs-itin-event-processor/deployment.properties @cwtphani @prasadprabhakaran @wonleeCWT
+
