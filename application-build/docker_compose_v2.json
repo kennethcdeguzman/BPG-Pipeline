@@ -41,6 +41,10 @@
           "value": "$JAVA_START_UP_ARGS"
         },
         {
+          "name": "JVM_START_UP_ARGS",
+          "value": "$JVM_START_UP_ARGS"
+        },
+        {
           "name": "ARTIFACT_NAME",
           "value": "$ARTIFACT_NAME"
         },
