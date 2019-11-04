@@ -569,7 +569,9 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def contextPath = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] : ''
     def cpuShares = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES}.${currEnv}"] ?: env.DEFAULT_CONTAINER_CPU_SHARES
     def memLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_LIMIT
+    println 'memLimit value = ' + memLimit
     def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
+    println 'memReservation value = ' + memReservation
     def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
     def jvmStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_JVM_START_UP_ARGS
     def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
@@ -699,7 +701,7 @@ def runRobotTest(currEnv, appName, tagName) {
                   otherFiles       : ''])
 
             emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
-            emailext(to: 'Parthipan.Esakkimuthu@carlsonwagonlit.com,' + mailReceipients, subject: emailSubject, body: emailBody)
+            emailext(to: mailReceipients, subject: emailSubject, body: emailBody)
         }
     }
 }
@@ -810,7 +812,7 @@ def getOptionalTasks() {
 }
 
 def doesTaskExists(String taskName) {
-	def tasks = sh(returnStdout: true, script: "./gradlew tasks --all --console=plain | grep -w ${taskName} | cat").trim()
+  def tasks = sh(returnStdout: true, script: "./gradlew tasks --all --console=plain | grep -w ${taskName} | cat").trim()
 	return (tasks?.trim())
 }
 
