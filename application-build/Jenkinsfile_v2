@@ -47,6 +47,8 @@ pipeline {
         GRADLE_PROPERTIES_KEY_PROJECT_MAIN_MODULE = 'projectMainModule'
         GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR = 'regressionTestDirectory'
         GRADLE_PROPERTIES_KEY_ROBOT_TEST_DIR = 'robotTestDirectory'
+        GRADLE_PROPERTIES_KEY_PERF_TEST_DIR = 'performanceTestDirectory'
+        GRADLE_PROPERTIES_KEY_PERF_TEST_DURATION = 'performanceTestDuration'
         GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY = 'robotConfigPassKey'
         GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT = 'robotConfigSalt'
         GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS = 'robotTestReportRecipients'
@@ -114,6 +116,7 @@ pipeline {
         DEFAULT_APP_START_UP_ARGS = ' '
         DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
         DEFAULT_JVM_START_UP_ARGS = ' '
+        DEFAULT_PERF_TEST_DURATION = 1800
         SNOW_URL = "https://cwtdev.service-now.com/api/now/table/change_request"
         SNOW_TOKEN = 'YXdzcmVzdDphd3NyZXN0'
     }
@@ -130,10 +133,10 @@ pipeline {
         string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
-        booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test')
+        booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test?')
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
-        booleanParam(name: 'DEPLOY_TO_PERF', defaultValue: false, description: 'Deploy to Perf Environment?')
         booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
+        booleanParam(name: 'RUN_PERF', defaultValue: false, description: 'Run Performance Test?')
         booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
     }
 
@@ -184,7 +187,7 @@ pipeline {
                         String appName = params.APPLICATION_NAME
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR]?:"./"
                         String appDirectory = getArtifactBuildDir('build/libs')
-                        String tagVersion = getBuildTagVersion(GIT_POINTER)
+                        String tagVersion = getBuildTagVersion(GIT_POINTER) 
                         String artifactName = getArtifactName(appName)
 						
 						if(BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
@@ -257,7 +260,7 @@ pipeline {
         stage('Stash Robot Scripts') {
             when {
                 expression {
-                    return (params.RUN_REGRESSION || params.DEPLOY_TO_TEST || params.DEPLOY_TO_PERF || params.DEPLOY_TO_STAGING) && 
+                    return (params.RUN_REGRESSION || params.DEPLOY_TO_TEST || params.RUN_PERF || params.DEPLOY_TO_STAGING) && 
                     (BUILD_TYPE_JAVA.equals(BUILD_TYPE))
                 }
             }
@@ -315,13 +318,13 @@ pipeline {
 	                        def ecrImageTags = getECRImageTags(env.ENV_DEV, params.APPLICATION_NAME, env.DEV_REGISTRY_ID, env.AWS_REGION)
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
 	                        promoteECRImage(env.ENV_DEV, env.ENV_TEST, userDeploymentVersionChoice)
-                            deployECRImage(env.WORKSPACE, env.ENV_TEST, env.TEST_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+	                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.TEST_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
 					    } else if(DEPLOYMENT_TYPE_LAMBDA.equals(DEPLOYMENT_TYPE)) {
 	                        def s3Files = getS3Files(env.ENV_DEV)
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(s3Files)
 	                        promoteLambdaArtifact(env.ENV_DEV, env.ENV_TEST, userDeploymentVersionChoice)
-                            deployLambdaFunction(env.ENV_TEST, userDeploymentVersionChoice)
+					        deployLambdaFunction(env.ENV_TEST, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
 					    }
                     }
@@ -371,33 +374,6 @@ pipeline {
             }
         }
 		*/
-        stage('PERF:Deploy') {
-            environment {
-                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
-            }
-            when {
-                expression {
-                    return params.DEPLOY_TO_PERF
-                }
-            }
-            steps {
-                timeout(time: 1, unit: 'HOURS') {
-                    input message: 'Deploy to Perf?'
-                }
-                dir(params.APPLICATION_NAME) {
-                    script {
-                        assumeRole(env.AWS_STAGING_ROLE)
-                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
-                        def ecrImageTags = getECRImageTags(env.ENV_TEST, params.APPLICATION_NAME, env.STAGING_REGISTRY_ID, env.AWS_REGION)
-                        def releaseECRImageTags = removeSnapshots(ecrImageTags)
-                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(releaseECRImageTags)
-                        deployECRImage(env.WORKSPACE, env.ENV_PERF, env.STAGING_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
-                        unsetRoleVars()
-                    }
-                }
-            }
-        }
-
         stage('STAGING:Deploy') {
             when {
                 expression {
@@ -414,9 +390,9 @@ pipeline {
                         if(DEPLOYMENT_TYPE_INSTANCE.equals(DEPLOYMENT_TYPE)) {
 	                        def ecrImageTags = getECRImageTags(env.ENV_TEST, params.APPLICATION_NAME, env.TEST_REGISTRY_ID, env.AWS_REGION)
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
-	                        promoteECRImage(env.ENV_TEST, env.ENV_STAGING, userDeploymentVersionChoice)
                             //TODO: Should be removed after testing, Change ticket creation
                             createProductionChangeTicket(userDeploymentVersionChoice)
+	                        promoteECRImage(env.ENV_TEST, env.ENV_STAGING, userDeploymentVersionChoice)
 	                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.STAGING_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
 					    } else if(DEPLOYMENT_TYPE_LAMBDA.equals(DEPLOYMENT_TYPE)) {
@@ -446,6 +422,21 @@ pipeline {
                 dir(params.APPLICATION_NAME) {
                     runRobotTest(env.ENV_STAGING, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
                 }
+            }
+        }
+
+        stage('STAGING:Perf') {
+            environment {
+                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+            }
+            when {
+                expression {
+                    return params.RUN_PERF && 
+                    (BUILD_TYPE_JAVA.equals(BUILD_TYPE))
+                }
+            }
+            steps {
+            	performanceTest()
             }
         }
 
@@ -1122,7 +1113,29 @@ def createProductionChangeTicket(def version){
     println('SNOW TICKET NUMBER ' + response?.result?.number)
 
 }
+
 def getBuildTagVersion(String sourceBranch) {
   String gitPointer = sourceBranch.replaceAll("/", "\\-")
   return "${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
+}
+
+def performanceTest() {
+    def regTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR]
+    def robotTestDirPath = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_DIR]
+    def testDir = robotTestDirPath ? robotTestDirPath : regTestDirPath
+	def perfDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DIR] ? GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DIR] : testDir + "/performance-test"
+	def mailRecipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
+	def perfTestDuration = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DURATION] ? GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DURATION] : DEFAULT_PERF_TEST_DURATION
+	
+	def ecrUrl = getECRUrl(env.ENV_STAGING)
+	
+	assumeRole(getRole(env.ENV_STAGING))
+	
+	def PERF = load "application-build/scripts/Perf.groovy"
+	dir(params.APPLICATION_NAME) {
+		PERF.initialize(params.APPLICATION_NAME, perfDir, ecrUrl, mailRecipients, perfTestDuration)
+	    println "Started Performance Testing"
+		PERF.deployJmeterDockerContainer()
+	    println "Finished Performance Testing"
+	}
 }

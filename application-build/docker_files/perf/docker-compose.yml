@@ -1,0 +1,21 @@
+version: '2'
+services: 
+  $service_name: 
+    environment: 
+      - ENV=$environment
+      - "ARGS=-n -LDEBUG -t /opt/scripts/$jmxfile -l /opt/scripts/$outdir/$resultfile -Jhost=$host -Jduration=$duration -Joutput_dir=$outdir"
+      - "DASHBOARD_ARGS=-g /opt/scripts/$outdir/$resultfile -o /opt/scripts/dashboard"
+      - OUTDIR=$outdir
+      - BUCKETNAME=$bucketname
+      - SERVICENAME=$service_name
+      - ERROR_FILENAME=$errorfile
+      - FILENAME=$resultfile
+    image: $ecrUrl/$repo_name:jmeter
+    cpu_shares: 1024
+    mem_reservation: 1500m
+    logging: 
+      driver: awslogs
+      options: 
+        awslogs-group: /aws/ec2/perf-$service_name
+        awslogs-region: us-west-2
+        awslogs-stream-prefix: perf-$service_name
