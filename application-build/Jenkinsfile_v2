@@ -391,7 +391,7 @@ pipeline {
 	                        def ecrImageTags = getECRImageTags(env.ENV_TEST, params.APPLICATION_NAME, env.TEST_REGISTRY_ID, env.AWS_REGION)
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
                             //TODO: Should be removed after testing, Change ticket creation
-                            //createProductionChangeTicket(userDeploymentVersionChoice)
+                            createProductionChangeTicket(userDeploymentVersionChoice)
 	                        promoteECRImage(env.ENV_TEST, env.ENV_STAGING, userDeploymentVersionChoice)
 	                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.STAGING_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
@@ -400,7 +400,7 @@ pipeline {
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(s3Files)
 	                        promoteLambdaArtifact(env.ENV_TEST, env.ENV_STAGING, userDeploymentVersionChoice)
                             //TODO: Should be removed after testing, Change ticket creation
-                            //createProductionChangeTicket(userDeploymentVersionChoice)
+                            createProductionChangeTicket(userDeploymentVersionChoice)
 					        deployLambdaFunction(env.ENV_STAGING, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
 					    }
