@@ -158,7 +158,12 @@ pipeline {
                     ], poll: false
                 }
                 script {
-                	DEPLOYMENT_PROPERTIES = (fileExists(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
+                	String appName = params.APPLICATION_NAME
+                	if(params.API_VERSION != ''){
+		            	appName = appName + '-' + params.API_VERSION 
+		            }
+                
+                	DEPLOYMENT_PROPERTIES = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
 					BUILD_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_BUILD_TYPE}"] ?: DEFAULT_BUILD_TYPE
 					
 					DEPLOYMENT_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_DEPLOYMENT_TYPE}"] ?: DEFAULT_DEPLOYMENT_TYPE
