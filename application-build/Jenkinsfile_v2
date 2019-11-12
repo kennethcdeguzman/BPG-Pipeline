@@ -210,6 +210,10 @@ pipeline {
 							prepareNodejs(env.ENV_DEV, buildDir, artifactName, tagVersion)
 						}
 						
+						if(params.API_VERSION != ''){
+			            	appName = appName + '-' + params.API_VERSION 
+			            }
+						
 						if(DEPLOYMENT_TYPE_INSTANCE.equals(DEPLOYMENT_TYPE)) {
 	                        def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
 	                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
@@ -686,7 +690,7 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
             }
             
             if(params.API_VERSION != ''){
-            	imageName = imageName + '_' + params.API_VERSION 
+            	imageName = imageName + '-' + params.API_VERSION 
             }
             
             println(releaseTag)
@@ -797,7 +801,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
 
 	if(params.API_VERSION != ''){
-    	appName = appName + '_' + params.API_VERSION 
+    	appName = appName + '-' + params.API_VERSION 
     }
 
     script {
