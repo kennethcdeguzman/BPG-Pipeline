@@ -690,6 +690,7 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
             sh "docker pull ${fromEcrUrl}/${imageName}:${ecrTag}"
 
             assumeRole(getRole(toEnv))
+            sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
             /* TODO
             if(ENV_STAGING.equals(toEnv) || ENV_PROD.equals(toEnv)) {
             	def registryId = getRegistryId(toEnv) 
