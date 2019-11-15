@@ -131,7 +131,7 @@ pipeline {
         string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
         string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
-        string(name: 'API_VERSION', defaultValue: 'REPLACE_ME', description: 'API Version to deploy. Used for multiple api version deployment. Example: \'v2\' which is defined in Terraform tf files.')
+        string(name: 'API_VERSION', defaultValue: 'REPLACE_ME', description: 'API Version to deploy. Used for multiple api version deployment. Example: a blank value or \'v2\' whichever is defined in the Terraform tf file.')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test?')
