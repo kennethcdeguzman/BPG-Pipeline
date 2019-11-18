@@ -117,8 +117,11 @@ pipeline {
         DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
         DEFAULT_JVM_START_UP_ARGS = ' '
         DEFAULT_PERF_TEST_DURATION = 1800
+        
         SNOW_URL = "https://cwtdev.service-now.com/api/now/table/change_request"
         SNOW_TOKEN = 'YXdzcmVzdDphd3NyZXN0'
+        
+        API_VERSION = ''
     }
 
     options {
