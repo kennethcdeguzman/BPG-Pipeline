@@ -131,7 +131,7 @@ pipeline {
         string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
         string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
-        string(name: 'API_VERSION', defaultValue: 'REPLACE_ME', description: 'API Version to deploy. Used for multiple api version deployment. Example: a blank value or \'v2\' whichever is defined in the Terraform tf file.')
+        string(name: 'API_VERSION', defaultValue: '${env.API_VERSION}', description: 'API Version to deploy. Use a blank value if the service only supports a single version. Examples: a blank value or \'v2\' whichever is defined in the Terraform tf file.')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test?')
@@ -215,7 +215,7 @@ pipeline {
 							prepareNodejs(env.ENV_DEV, buildDir, artifactName, tagVersion)
 						}
 						
-						if(params.API_VERSION != ''){
+						if(params.API_VERSION.trim() != ''){
 			            	appName = appName + '-' + params.API_VERSION 
 			            }
 						
@@ -694,7 +694,7 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
 	            releaseTag = releaseTag.replaceAll('-SNAPSHOT', '')
             }
             
-            if(params.API_VERSION != ''){
+            if(params.API_VERSION.trim() != ''){
             	imageName = imageName + '-' + params.API_VERSION 
             }
             
@@ -805,7 +805,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${awsEnv}"]
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
 
-	if(params.API_VERSION != ''){
+	if(params.API_VERSION.trim() != ''){
     	appName = appName + '-' + params.API_VERSION 
     }
 
