@@ -131,6 +131,7 @@ pipeline {
         string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
         string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
         string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
+        string(name: 'API_VERSION', defaultValue: "${env.API_VERSION}", description: 'API Version to deploy. Use a blank value if the service only supports a single version. Examples: a blank value or \'v2\' whichever is defined in the Terraform tf file.')
 
         booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test?')
@@ -157,7 +158,12 @@ pipeline {
                     ], poll: false
                 }
                 script {
-                	DEPLOYMENT_PROPERTIES = (fileExists(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
+                	String appName = params.APPLICATION_NAME
+                	if(params.API_VERSION.trim() != ''){
+		            	appName = appName + '-' + params.API_VERSION 
+		            }
+                
+                	DEPLOYMENT_PROPERTIES = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
 					BUILD_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_BUILD_TYPE}"] ?: DEFAULT_BUILD_TYPE
 					
 					DEPLOYMENT_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_DEPLOYMENT_TYPE}"] ?: DEFAULT_DEPLOYMENT_TYPE
@@ -208,6 +214,10 @@ pipeline {
 						} else if(BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
 							prepareNodejs(env.ENV_DEV, buildDir, artifactName, tagVersion)
 						}
+						
+						if(params.API_VERSION.trim() != ''){
+			            	appName = appName + '-' + params.API_VERSION 
+			            }
 						
 						if(DEPLOYMENT_TYPE_INSTANCE.equals(DEPLOYMENT_TYPE)) {
 	                        def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
@@ -683,6 +693,11 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
             if(ENV_PROD.equals(toEnv)) {
 	            releaseTag = releaseTag.replaceAll('-SNAPSHOT', '')
             }
+            
+            if(params.API_VERSION.trim() != ''){
+            	imageName = imageName + '-' + params.API_VERSION 
+            }
+            
             println(releaseTag)
 
             assumeRole(getRole(fromEnv))
@@ -790,6 +805,10 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}1.${awsEnv}"]
     def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${awsEnv}"]
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
+
+	if(params.API_VERSION.trim() != ''){
+    	appName = appName + '-' + params.API_VERSION 
+    }
 
     script {
         def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
@@ -1073,8 +1092,8 @@ def getChangeEndTime(){
 def createProductionChangeTicket(def version){
     def userInput = input(
             id: 'userInput', message: 'Create SNOW Ticket', submitterParameter: 'submitter', parameters: [
-            [$class: 'TextParameterDefinition', defaultValue: "Production Deployment for ${params.APPLICATION_NAME}", description: 'Description', name: 'description'],
-            [$class: 'TextParameterDefinition', defaultValue: "Production Deployment for ${params.APPLICATION_NAME}", description: 'Short Description', name: 'short_description'],
+            [$class: 'TextParameterDefinition', defaultValue: "Production Deployment for ${params.APPLICATION_NAME} ${params.API_VERSION}", description: 'Description', name: 'description'],
+            [$class: 'TextParameterDefinition', defaultValue: "Production Deployment for ${params.APPLICATION_NAME} ${params.API_VERSION}", description: 'Short Description', name: 'short_description'],
             [$class: 'TextParameterDefinition', defaultValue: "Release ${version}", description: 'Justification', name: 'justification'],
             [$class: 'TextParameterDefinition', defaultValue: 'No Impact, application rolling deployment', description: 'Impact', name: 'impact'],
     ])
