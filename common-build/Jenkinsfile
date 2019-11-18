@@ -1,0 +1,249 @@
+#!/usr/bin/env groovy
+import java.time.Instant
+import groovy.json.JsonBuilder
+import groovy.json.JsonSlurper
+import groovy.json.JsonSlurperClassic
+import groovy.json.JsonParserType
+
+import hudson.FilePath
+
+pipeline {
+    agent any
+    environment {
+        GIT_REMOTE_HOST = 'github.com'
+        GIT_REMOTE_CWT = 'cwt-dev'
+        CWT_GIT_URL = "https://${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/"
+        GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
+        AWS_REGION = 'us-west-2'
+
+		PROJECT_PROPERTIES = null
+        PROJECT_PROPERTIES_KEY_PROJECT_BUILD_DIR = 'projectBuildDirectory'
+        PROJECT_PROPERTIES_KEY_PROJECT_VERSION = 'projectVersion'
+        PROJECT_PROPERTIES_KEY_ARTIFACT_BUILD_DIR = 'artifactBuildDirectory'
+
+        PROJECT_PROPERTIES_FILE = null 
+        PROJECT_PROPERTIES_FILE_GRADLE = "gradle.properties"
+        DEFAULT_PROJECT_PROPERTIES_FILE = "${PROJECT_PROPERTIES_FILE_GRADLE}"
+    }
+
+    options {
+        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '15'))
+    }
+
+    parameters {
+    	choice(name: 'APPLICATION_NAME', choices: ["${env.APPLICATION_NAME}"], description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
+    }
+
+    stages {
+        stage('Declarative: Checkout SCM - Service') {
+            steps {
+                script {
+                	sh "rm -rf ./$params.APPLICATION_NAME"
+                    sh "mkdir $params.APPLICATION_NAME"
+                }
+                dir(params.APPLICATION_NAME) {
+                    checkout scm: [
+                            $class           : 'GitSCM',
+                            userRemoteConfigs: [[
+                                                        credentialsId: "${GIT_CREDENTIALSID}",
+                                                        url          : "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
+                            branches         : [[name: "${GIT_POINTER}"]]
+                    ], poll: false
+                }
+                script {
+					PROJECT_PROPERTIES_FILE = DEFAULT_PROJECT_PROPERTIES_FILE
+                    PROJECT_PROPERTIES = loadProperties('.', PROJECT_PROPERTIES_FILE)
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir(params.APPLICATION_NAME) {
+                    script {
+                        String appName = params.APPLICATION_NAME
+                        String buildDir = PROJECT_PROPERTIES[env.PROJECT_PROPERTIES_KEY_PROJECT_BUILD_DIR]?:"./"
+                        String appDirectory = getArtifactBuildDir('build/libs')
+                        String tagVersion = getBuildTagVersion()
+                        String artifactName = getArtifactName(appName)
+						
+                        echo 'applicationName : ' + appName
+                        echo 'buildDir : ' + buildDir
+                        echo 'tagVersion : ' + tagVersion
+                        echo 'mainModule : ' + artifactName
+
+                        buildJava(buildDir, appName, artifactName, tagVersion)
+                    }
+                }
+            }
+        }
+        stage('Git Tag') {
+            when {
+                expression {
+                    return isReleaseBuild()
+                }
+            }
+            steps {
+                dir(params.APPLICATION_NAME) {
+                	script {
+	                	String releaseVersion = getBuildTagVersion()
+	                	updateVersion(releaseVersion)
+	                	
+						withCredentials([[$class: 'UsernamePasswordMultiBinding',
+						credentialsId: "${GIT_CREDENTIALSID}",
+						passwordVariable: 'GIT_PASSWORD', usernameVariable: 'GIT_USERNAME']]) {
+							sh(returnStdout: false, script: "git config user.email \"${env.GIT_USERNAME}@carlsonwagonlit.com\"")
+							sh(returnStdout: false, script: "git config user.name \"${env.GIT_USERNAME}\"")
+							
+							sh(returnStdout: false, script: "git checkout -b ${params.GIT_POINTER}")
+							sh(returnStdout: false, script: "git commit -am \"[Gradle Release] - prepare release ${releaseVersion}\"")
+							sh(returnStdout: false, script: "git push https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/${params.APPLICATION_NAME}.git ${params.GIT_POINTER}")
+							
+							sh(returnStdout: false, script: "git tag -a ${releaseVersion} -m \"[Gradle Release] - copy for tag ${releaseVersion}\"")
+							sh(returnStdout: false, script: "git push https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/${params.APPLICATION_NAME}.git ${releaseVersion}")
+							
+							def devVersion = getNextMinorVersion()
+							println "New version: " + devVersion
+							updateVersion(devVersion)
+							sh(returnStdout: false, script: "git commit -am \"[Gradle Release] - prepare for next development iteration\"")
+							sh(returnStdout: false, script: "git push https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/${params.APPLICATION_NAME}.git ${params.GIT_POINTER}")
+						}
+					}
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "Wipe the workspace!"
+            cleanWs()
+        }
+        success {
+            echo "success!"
+        }
+        failure {
+            echo "failure!"
+        }
+    }
+}
+
+def isReleaseBuild() {
+	return params.GIT_POINTER == 'master'
+}
+
+def buildJava(buildDir, appName, artifactName, tagVersion) {
+    dir(buildDir) {
+        echo "Building..."
+        sh "chmod +x gradlew"
+        sh "./gradlew -version"
+    	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
+    }
+}
+
+def loadProperties(String path, String file) {
+    def file_path = sh(returnStdout: true, script: "find " + path + " -name '" + file + "' | sed 's#^./##'").trim()
+    //try {
+	    def props = readProperties file: "${file_path}"
+	
+	    return props
+    //} catch(Exception err) {
+    //	echo err
+    //}
+	//return []
+}
+
+def updateVersion(String newVersion) {
+	def oldVersion = PROJECT_PROPERTIES[env.PROJECT_PROPERTIES_KEY_PROJECT_VERSION].toString()
+	def inptext = readFile(PROJECT_PROPERTIES_FILE_GRADLE)
+    inptext = inptext.replaceAll(~/projectVersion\s*=\s*${oldVersion}/, "projectVersion = ${newVersion}")
+	writeFile(file: PROJECT_PROPERTIES_FILE_GRADLE, text: inptext)
+	PROJECT_PROPERTIES[env.PROJECT_PROPERTIES_KEY_PROJECT_VERSION] = newVersion
+}
+
+def getNextMinorVersion() {
+	def artifactVersion = getBuildTagVersion()
+	def splitVersion = artifactVersion.split("\\.")
+	def devVersion = "${splitVersion[0]}.${splitVersion[1].toInteger() + 1}.0-SNAPSHOT"
+	return devVersion
+}
+
+@NonCPS
+def getFile(path) {
+    if (env['NODE_NAME'] == null) {
+        error "envvar NODE_NAME is not set, probably not inside an node {} or running an older version of Jenkins!";
+    } else if (env['NODE_NAME'].equals("master")) {
+        return new FilePath(new File(path));
+    } else {
+        return new FilePath(Jenkins.getInstance().getComputer(env['NODE_NAME']).getChannel(), path);
+    }
+}
+
+@NonCPS
+def parseJsonText(String jsonText) {
+	if(jsonText?.trim()) {
+	    return new JsonSlurperClassic().parseText(
+	        new JsonBuilder(
+	            new JsonSlurper()
+	                .setType(JsonParserType.LAX)
+	                .parseText(jsonText)
+	        )
+	        .toString()
+	    )
+	}
+	return {}
+}
+
+def getArtifactName(String appName) {
+    String artifactName = PROJECT_PROPERTIES[env.PROJECT_PROPERTIES_KEY_PROJECT_MAIN_MODULE]
+    if (artifactName != null && !artifactName.equals("")) {
+        artifactName = artifactName.toString()
+    } else {
+        artifactName = appName
+    }
+    return artifactName
+}
+
+def getArtifactBuildDir(String defaultDir) {
+    String artifactBuildDir = PROJECT_PROPERTIES[env.PROJECT_PROPERTIES_KEY_ARTIFACT_BUILD_DIR]
+    if (artifactBuildDir != null && !artifactBuildDir.equals("")) {
+        artifactBuildDir = artifactBuildDir.toString()
+    } else {
+        artifactBuildDir = defaultDir
+    }
+    return artifactBuildDir
+}
+
+def getOptionalTasks() {
+    def retVal = ""
+    if(isReleaseBuild()) {
+        retVal += " checkSnapshotDependencies"
+    }
+    if(doesTaskExists("publish")) {
+        retVal += " publish"
+    }
+    if(doesTaskExists("sonarqube")) {
+        retVal += " sonarqube"
+    }
+
+    return retVal
+}
+
+def doesTaskExists(String taskName) {
+	def tasks = sh(returnStdout: true, script: "./gradlew tasks --all --console=plain | grep -w ${taskName} | cat").trim()
+	return (tasks?.trim())
+}
+
+@NonCPS
+def convertToJSON(String response) {
+    return new JsonSlurperClassic().parseText(response)
+}
+
+def getBuildTagVersion() {
+	def buildVersion = PROJECT_PROPERTIES[env.PROJECT_PROPERTIES_KEY_PROJECT_VERSION].toString()
+	if(isReleaseBuild()) {
+  		buildVersion = buildVersion.replaceAll('-.*$', '')
+	} 
+	return buildVersion
+}
