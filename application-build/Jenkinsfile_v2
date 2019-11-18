@@ -159,7 +159,7 @@ pipeline {
                 }
                 script {
                 	String appName = params.APPLICATION_NAME
-                	if(params.API_VERSION != ''){
+                	if(params.API_VERSION.trim() != ''){
 		            	appName = appName + '-' + params.API_VERSION 
 		            }
                 
