@@ -3,14 +3,16 @@ services:
   $service_name: 
     environment: 
       - ENV=$environment
-      - "ARGS=-n -LDEBUG -t /opt/scripts/$jmxfile -l /opt/scripts/$outdir/$resultfile -Jhost=$host -Jduration=$duration -Joutput_dir=$outdir"
+      - "ARGS=-n -LDEBUG -t /opt/scripts/$jmxfile -l /opt/scripts/$outdir/$resultfile -Jhost=$host -Jramp_up=$rampup -Jduration=$duration -Joutput_dir=$outdir"
       - "DASHBOARD_ARGS=-g /opt/scripts/$outdir/$resultfile -o /opt/scripts/dashboard"
       - OUTDIR=$outdir
       - BUCKETNAME=$bucketname
       - SERVICENAME=$service_name
       - ERROR_FILENAME=$errorfile
       - FILENAME=$resultfile
-    image: $ecrUrl/$repo_name:jmeter
+      - JVM_MIN=$jvmMemMinLimit
+      - JVM_MAX=$jvmMemMaxLimit
+    image: $ecrUrl/$repo_name:$imageVersion
     cpu_shares: 1024
     mem_reservation: 1500m
     logging: 

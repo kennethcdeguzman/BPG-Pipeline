@@ -1,6 +1,7 @@
 FROM openjdk:8-jre-alpine
 
 ARG JMX_FILE
+ARG JMETER_PLUGIN_URL="https://jmeter-plugins.org/files/packages/bzm-random-csv-0.6.zip"
 
 ENV JMETER_VERSION="5.2"
 ENV JMETER_HOME /opt/apache-jmeter-${JMETER_VERSION}
@@ -18,6 +19,7 @@ RUN apk add tar
 RUN apk add --no-cache curl
 RUN mkdir -p /tmp/dependencies
 RUN wget ${JMETER_DOWNLOAD_URL} -P  /tmp/dependencies/
+RUN wget ${JMETER_PLUGIN_URL} -P  /tmp/dependencies/
 RUN mkdir -p /opt
 RUN mkdir -p /opt/scripts/
 RUN tar -xzf /tmp/dependencies/apache-jmeter-${JMETER_VERSION}.tgz -C /opt
@@ -33,7 +35,9 @@ COPY entrypoint.sh /
 RUN chmod 755 /entrypoint.sh
 
 WORKDIR ${JMETER_HOME}
-COPY ${JMX_FILE} /opt/scripts/
+
+COPY ./ /opt/scripts/
+
 COPY outputpush.py /opt/scripts/
 
 RUN ls ${JMETER_HOME}/

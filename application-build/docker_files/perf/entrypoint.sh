@@ -6,11 +6,11 @@ freeMem=`awk '/MemFree/ { print int($2/1024) }' /proc/meminfo`
 s=$(($freeMem/10*8))
 x=$(($freeMem/10*8))
 n=$(($freeMem/10*2))
-export JVM_ARGS="-Xms256m -Xmx${n}m -XX:MaxMetaspaceSize=${n}m"
+export JVM_ARGS="-Xms${JVM_MIN}m -Xmx${JVM_MAX}m -XX:MaxMetaspaceSize=${JVM_MAX}m"
 
 echo "START Running Jmeter on `date`"
 echo "JVM_ARGS=${JVM_ARGS}"
-echo "jmeter args=${ARGS}"
+echo "jmeter ${ARGS}"
 
 jmeter ${ARGS}
 echo "END Running Jmeter on `date`"

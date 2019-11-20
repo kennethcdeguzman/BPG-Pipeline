@@ -140,7 +140,6 @@ pipeline {
         booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test?')
         booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
         booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
-        booleanParam(name: 'RUN_PERF', defaultValue: false, description: 'Run Performance Test?')
         booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
     }
 
@@ -273,7 +272,7 @@ pipeline {
         stage('Stash Robot Scripts') {
             when {
                 expression {
-                    return (params.RUN_REGRESSION || params.DEPLOY_TO_TEST || params.RUN_PERF || params.DEPLOY_TO_STAGING) && 
+                    return (params.RUN_REGRESSION || params.DEPLOY_TO_TEST || params.DEPLOY_TO_STAGING) && 
                     (BUILD_TYPE_JAVA.equals(BUILD_TYPE))
                 }
             }
@@ -437,22 +436,6 @@ pipeline {
                 }
             }
         }
-
-        stage('STAGING:Perf') {
-            environment {
-                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
-            }
-            when {
-                expression {
-                    return params.RUN_PERF && 
-                    (BUILD_TYPE_JAVA.equals(BUILD_TYPE))
-                }
-            }
-            steps {
-            	performanceTest()
-            }
-        }
-
         stage('PROD:Deploy') {
             when {
                 expression {

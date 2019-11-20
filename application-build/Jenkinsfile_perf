@@ -1,0 +1,373 @@
+#!/usr/bin/env groovy
+import java.time.Instant
+import groovy.json.JsonBuilder
+import groovy.json.JsonSlurper
+import groovy.json.JsonSlurperClassic
+import groovy.json.JsonParserType
+
+import hudson.FilePath
+
+pipeline {
+    agent any
+    environment {
+        ENV_DEV = 'dev'
+        ENV_TEST = 'test'
+        ENV_STAGING = 'staging'
+        ENV_PERF = 'perf'
+        ENV_PROD = 'prod'
+        ENV_NON_PROD = 'nonProd'
+
+        GIT_REMOTE_HOST = 'github.com'
+        GIT_REMOTE_CWT = 'cwt-dev'
+        CWT_GIT_URL = "https://${GIT_REMOTE_HOST}/${GIT_REMOTE_CWT}/"
+        GIT_CREDENTIALSID = "7b765172-4327-4f44-8b35-97ebda5e5c4c" // Jason
+        ECR_HOST = "dkr.ecr.us-west-2.amazonaws.com"
+        DEV_REGISTRY_ID = '061654913004'
+        TEST_REGISTRY_ID = '061654913004'
+        STAGING_REGISTRY_ID = '319497233673'
+        PROD_REGISTRY_ID = '169046481431'
+        AWS_REGION = 'us-west-2'
+        HEALTH_CHECK_PATH = '/admin/health'
+        ECS_MANAGE_EC2_INSTANCE_NAME_TAG_PREFIX = 'ECS Instance -'
+
+        REGRESSION_SCRIPT_VALUE = 'regression'
+        SANITY_SCRIPT_VALUE = 'sanity'
+
+        DEPLOYMENT_MAX_PERCENT = '100'
+        DEPLOYMENT_MIN_PERCENT = '0'
+
+        USER_DEPLOYMENT_VERSION_CHOICE = ''
+
+        DEPLOYMENT_PROPERTIES_FILE = 'deployment.properties'
+        INFRASTRUCTURE_PROPERTIES_FILE = 'infrastructure.properties'
+
+		GRADLE_PROPERTIES = null //TODO rename GRADLE_PROPERTIES to PROJECT_PROPERTIES
+        GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR = 'projectBuildDirectory'
+        GRADLE_PROPERTIES_KEY_PROJECT_VERSION = 'projectVersion'
+        GRADLE_PROPERTIES_KEY_PROJECT_MAIN_MODULE = 'projectMainModule'
+        GRADLE_PROPERTIES_KEY_REGRESSION_TEST_DIR = 'regressionTestDirectory'
+        GRADLE_PROPERTIES_KEY_ROBOT_TEST_DIR = 'robotTestDirectory'
+        GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_PASSKEY = 'robotConfigPassKey'
+        GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT = 'robotConfigSalt'
+        GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS = 'robotTestReportRecipients'
+        GRADLE_PROPERTIES_KEY_ARTIFACT_BUILD_DIR = 'artifactBuildDirectory'
+        GRADLE_PROPERTIES_KEY_ENVIRONMENT_VARIABLES = 'environmentVariables'
+
+		DEPLOYMENT_PROPERTIES = null
+        DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME = 'clusterName'
+        DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH = 'contextPath'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT = 'containerPort'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT = 'containerSSLPort'
+        DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP = 'targetGroup'
+        DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT = 'task.memLimit'
+        DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT = 'task.cpuLimit'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT = 'container.memLimit'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION = 'container.memReservation'
+        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES = 'container.cpuShares'
+        DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT = 'task.count'
+        DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS = 'applicationStartUpArgs'
+        DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS = 'jvmStartUpArgs'
+
+        INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
+        INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
+        KAFKA_QA_TOOL = 'bpg-csp-kafka-qa-tool'
+        COMPARATOR = 'bpg-csp-comparator-tool'
+        
+        PERF_PROPERTIES = null 
+        PERF_PROPERTIES_FILE = "perf.properties"
+        PERF_PROPERTIES_KEY_TEST_DIR = 'tests/performance-test'
+        PERF_PROPERTIES_KEY_MAIL_RECEPIENTS = 'mailRecipients'
+        PERF_PROPERTIES_KEY_TEST_JVM_MIN = 'jvmMemMinLimit'
+        PERF_PROPERTIES_KEY_TEST_JVM_MAX = 'jvmMemMaxLimit'
+
+        BOOKING_MODEL_VERSION = ''
+        PERF_RUN_HOST = ''
+
+        INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR = 'bpg-csp-jaeger-collector.hosts'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR = 'bpg-csp-fluentd-aggregator.primaryHost'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.primaryPort'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryHost'
+        INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR = 'bpg-csp-fluentd-aggregator.secondaryPort'
+        INFRASTRUCTURE_PROPERTIES_KEY_LOADBALANCER = 'bpg-int.loadBalancer'
+
+        DEPLOYMENT_PROPERTIES_KEY_BUILD_TYPE = 'buildType'
+        DEPLOYMENT_PROPERTIES_KEY_DEPLOYMENT_TYPE = 'deploymentType'
+        DEPLOYMENT_PROPERTIES_KEY_PROJECT_PROPERTIES_FILE = 'projectPropertiesFile'
+
+        DEPLOYMENT_PROPERTIES_KEY_FUNCTION_NAME = 'functionName' //Only applicable for BUILD_TYPE = "lambda"
+        DEPLOYMENT_PROPERTIES_KEY_HANDLER = 'handler' //Only applicable for BUILD_TYPE = "lambda"
+		
+		BUILD_TYPE = null
+        BUILD_TYPE_JAVA = "java"
+        BUILD_TYPE_KOTLIN = "kotlin"
+        BUILD_TYPE_ANGULAR = "angular"
+        BUILD_TYPE_NODEJS = "node.js"
+        DEFAULT_BUILD_TYPE = "${BUILD_TYPE_JAVA}"
+        
+		DEPLOYMENT_TYPE = null
+        DEPLOYMENT_TYPE_INSTANCE = "instance"
+        DEPLOYMENT_TYPE_LAMBDA = "lambda"
+        DEFAULT_DEPLOYMENT_TYPE = "${DEPLOYMENT_TYPE_INSTANCE}"
+
+        GRADLE_PROPERTIES_FILE = null //TODO rename GRADLE_PROPERTIES_FILE to PROJECT_PROPERTIES_FILE
+        PROJECT_PROPERTIES_FILE_GRADLE = "gradle.properties"
+        //PROJECT_PROPERTIES_FILE_OTHERS = "project.properties"
+        DEFAULT_PROJECT_PROPERTIES_FILE = "${PROJECT_PROPERTIES_FILE_GRADLE}"
+		
+        DEFAULT_CONTAINER_CPU_SHARES = '256'
+        DEFAULT_CONTAINER_MEM_LIMIT = '720'
+        DEFAULT_CONTAINER_MEM_RESERVATION = '512'
+        DEFAULT_TASK_MEM_LIMIT_VALUE = '720'
+        DEFAULT_TASK_CPU_LIMIT_VALUE = '256'
+        DEFAULT_APP_START_UP_ARGS = ' '
+        DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
+        DEFAULT_JVM_START_UP_ARGS = ' '
+        DEFAULT_PERF_TEST_DURATION = 1800 // seconds
+        DEFAULT_PERF_TEST_RAMP_UP = 30 // seconds
+        DEFAULT_PERF_TEST_JVM_MIN = 1024
+        DEFAULT_PERF_TEST_JVM_MAX = 1500
+        SNOW_URL = "https://cwtdev.service-now.com/api/now/table/change_request"
+        SNOW_TOKEN = 'YXdzcmVzdDphd3NyZXN0'
+    }
+
+    options {
+        buildDiscarder(logRotator(daysToKeepStr: '1', numToKeepStr: '15'))
+    }
+
+    parameters {
+    	string(name: 'APPLICATION_NAME', defaultValue: "${env.APPLICATION_NAME}", description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
+        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: "${env.BPG_PIPELINE_BRANCH}", description: 'BPG pipeline branch')
+        string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
+        string(name: 'RUN_DURATION', defaultValue: '60', description: 'Running duration in seconds')
+        string(name: 'RAMP_UP', defaultValue: '30', description: 'Ramp up in seconds')
+        choice(name: 'RUN_ENV', choices: ["test", "staging"], description: 'Select the perf running env!')
+        
+    }
+
+    stages {
+        stage('Declarative: Checkout SCM - Service') {
+            steps {
+                script {
+                	sh "rm -rf ./$params.APPLICATION_NAME"
+                    sh "mkdir $params.APPLICATION_NAME"
+                }
+                dir(params.APPLICATION_NAME) {
+                    checkout scm: [
+                            $class           : 'GitSCM',
+                            userRemoteConfigs: [[
+                                                        credentialsId: "${GIT_CREDENTIALSID}",
+                                                        url          : "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
+                            branches         : [[name: "${GIT_POINTER}"]]
+                    ], poll: false
+                }
+                script {
+					
+                    PERF_PROPERTIES = loadProperties('.', PERF_PROPERTIES_FILE)
+                }
+            }
+        }
+        stage('TEST:Perf') {
+            when {
+                expression {
+                    return params.RUN_ENV.equals(env.ENV_TEST)
+                }
+            }
+            steps {
+            	script {
+                    PERF_RUN_HOST = input(
+                        id: 'host', message: 'Select the host!',
+                        parameters: [choice(name: 'HOST', choices: ["test.int.us-west-2.bpg-aws-cwt.com", "internal-test-non-pci-int-lb-654675869.us-west-2.elb.amazonaws.com", "internal-test-pci-int-lb-1788784966.us-west-2.elb.amazonaws.com",], description: 'Select the host!')])
+                    performanceTest(env.ENV_TEST)     
+                }
+            	
+            }
+        }
+        stage('STAGING:Perf') {
+        	environment {
+                AWS_STAGING_ROLE = credentials('staging-jenkins-role')
+            }
+            when {
+                expression {
+                    return params.RUN_ENV.equals(env.ENV_STAGING)
+                }
+            }
+            steps {
+            	script {
+                    PERF_RUN_HOST = input(
+                        id: 'host', message: 'Select the host!',
+                        parameters: [choice(name: 'HOST', choices: ["staging.int.us-west-2.bpg-aws-cwt.com", "internal-staging-non-pci-int-lb-1066818102.us-west-2.elb.amazonaws.com", "internal-staging-pci-int-lb-1835941133.us-west-2.elb.amazonaws.com"], description: 'Select the host!')])
+                        
+                    performanceTest(env.ENV_STAGING)
+                }
+            	
+            }
+        }
+
+    }
+
+    post {
+        always {
+            echo "Wipe the workspace!"
+            script {
+	            try {
+	            	junit testResults: 'build/test-results/test/*.xml,**/build/test-results/test/*.xml,**/target/surefire-reports/*.xml', allowEmptyResults: true
+	            } catch(e) {}
+            }
+            cleanWs()
+        }
+        success {
+            echo "success!"
+        }
+        failure {
+            echo "failure!"
+        }
+    }
+}
+
+@NonCPS
+def parseJsonText(String jsonText) {
+	if(jsonText?.trim()) {
+	    return new JsonSlurperClassic().parseText(
+	        new JsonBuilder(
+	            new JsonSlurper()
+	                .setType(JsonParserType.LAX)
+	                .parseText(jsonText)
+	        )
+	        .toString()
+	    )
+	}
+	return {}
+}
+
+def getRegistryId(_env) {
+	String registryId = ""
+	if(ENV_DEV.equals(_env)) {
+	    registryId = env.DEV_REGISTRY_ID 
+	} else if(ENV_TEST.equals(_env)) {
+	    registryId = env.TEST_REGISTRY_ID 
+	} else if(ENV_STAGING.equals(_env)) {
+	    registryId = env.STAGING_REGISTRY_ID 
+	} else if(ENV_PROD.equals(_env)) {
+	    registryId = env.PROD_REGISTRY_ID 
+	}
+	return registryId;
+}
+
+def getECRUrl(_env) {
+	String ecrUrl = getRegistryId(_env)
+	ecrUrl += '.' + env.ECR_HOST
+	return ecrUrl
+}
+
+def getRole(_env) {
+	def role = null
+	if(ENV_DEV.equals(_env)) {
+	    role = null
+	} else if(ENV_TEST.equals(_env)) {
+	    role = null 
+	} else if(ENV_STAGING.equals(_env)) {
+	    role = env.AWS_STAGING_ROLE 
+	} else if(ENV_PROD.equals(_env)) {
+	    role = env.AWS_PROD_ROLE 
+	}
+	return role
+}
+
+def assumeRole(String roleARN) {
+	if(roleARN != null) {
+	    script {
+	        echo "Assuming Role"
+	        def awsRawResponse = sh(returnStdout: true, script: "aws sts assume-role --role-arn ${roleARN} --role-session-name $APPLICATION_NAME").trim()
+	        def awsResponse = convertToJSON(awsRawResponse)
+	        env.AWS_SECRET_ACCESS_KEY = awsResponse.Credentials.SecretAccessKey
+	        env.AWS_ACCESS_KEY_ID = awsResponse.Credentials.AccessKeyId
+	        env.AWS_SESSION_TOKEN = awsResponse.Credentials.SessionToken
+	    }
+	
+	    sh """
+	        export AWS_SECRET_ACCESS_KEY=${env.AWS_SECRET_ACCESS_KEY}
+	        export AWS_ACCESS_KEY_ID=${env.AWS_ACCESS_KEY_ID}
+	        export AWS_SESSION_TOKEN=${env.AWS_SESSION_TOKEN}
+	    """
+	}
+}
+
+def loadProperties(String path, String file) {
+    def file_path = sh(returnStdout: true, script: "find " + path + " -name '" + file + "' | sed 's#^./##'").trim()
+    //try {
+	    def props = readProperties file: "${file_path}"
+	
+	    return props
+    //} catch(Exception err) {
+    //	echo err
+    //}
+	//return []
+}
+
+
+def getUserJMXFileInput(String jmxFiles) {
+    def jmx = input message: 'Choose from list of JMX files', ok: 'Run',
+            parameters: [choice(name: 'JMX_FILE', choices: jmxFiles, description: 'Choose a file to run')]
+    return jmx
+}
+
+def getTestingFiles(String perfDir) {
+	dir(perfDir) {
+		sh "ls"
+		def jmxFile = sh(returnStdout: true, script: "ls *.jmx 2> /dev/null | sed -e 's/\\.jmx\$//'")
+		if(!jmxFile) {
+			error "No jmx file found."
+		}
+		return jmxFile
+	}
+}
+
+def getUserDeploymentVersionInput(String ecrImageTags) {
+    def version = input message: 'Deployment from pre-built artifact', ok: 'Deploy',
+            parameters: [choice(name: 'TAG_VERSION', choices: ecrImageTags, description: 'Choose a version to deploy')]
+    return version
+}
+
+def unsetRoleVars() {
+    sh """
+        unset AWS_SECRET_ACCESS_KEY
+        unset AWS_ACCESS_KEY_ID
+        unset AWS_SESSION_TOKEN
+    """
+}
+
+@NonCPS
+def convertToJSON(String response) {
+    return new JsonSlurperClassic().parseText(response)
+}
+
+@NonCPS
+def getChangeEndTime(){
+    def hourFromNow = new Date(System.currentTimeMillis() + (120 * 36000))
+    return hourFromNow
+}
+
+def performanceTest(String currEnv) {
+    
+	def perfDir = env.PERF_PROPERTIES_KEY_TEST_DIR 
+	def mailRecipients = PERF_PROPERTIES[env.PERF_PROPERTIES_KEY_MAIL_RECEPIENTS]
+	def perfTestDuration = params.RUN_DURATION ? params.RUN_DURATION : DEFAULT_PERF_TEST_DURATION
+	def perfTestRampUp = params.RAMP_UP ? params.RAMP_UP : DEFAULT_PERF_TEST_RAMP_UP
+	def host = PERF_RUN_HOST
+	def jvmMemMinLimit = PERF_PROPERTIES[env.PERF_PROPERTIES_KEY_TEST_JVM_MIN] ? PERF_PROPERTIES[env.PERF_PROPERTIES_KEY_TEST_JVM_MIN] : DEFAULT_PERF_TEST_JVM_MIN
+	def jvmMemMaxLimit = PERF_PROPERTIES[env.PERF_PROPERTIES_KEY_TEST_JVM_MAX] ? PERF_PROPERTIES[env.PERF_PROPERTIES_KEY_TEST_JVM_MAX] : DEFAULT_PERF_TEST_JVM_MAX
+	
+	def testFiles = getTestingFiles(params.APPLICATION_NAME + '/' + perfDir)
+	def jmxFile = getUserJMXFileInput(testFiles)
+	def ecrUrl = getECRUrl(currEnv)
+	
+	assumeRole(getRole(currEnv))
+	
+	def PERF = load "application-build/scripts/Perf.groovy"
+	dir(params.APPLICATION_NAME) {
+		PERF.initialize(currEnv, params.APPLICATION_NAME, host, perfDir, jmxFile, ecrUrl, mailRecipients, perfTestDuration, perfTestRampUp, jvmMemMinLimit, jvmMemMaxLimit)
+	    println "Started Performance Testing"
+		PERF.deployJmeterDockerContainer()
+	    println "Finished Performance Testing"
+	}
+}
