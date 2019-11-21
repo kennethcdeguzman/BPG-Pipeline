@@ -195,7 +195,8 @@ pipeline {
                         String appName = params.APPLICATION_NAME
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR]?:"./"
                         String appDirectory = getArtifactBuildDir('build/libs')
-                        String tagVersion = getBuildVersion() 
+                        String buildVersion = getBuildVersion()
+                        String imageVersion = getImageVersion(params.GIT_POINTER) 
                         String artifactName = getArtifactName(appName)
 						
 						if(BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
@@ -204,17 +205,18 @@ pipeline {
 
                         echo 'applicationName : ' + appName
                         echo 'buildDir : ' + buildDir
-                        echo 'tagVersion : ' + tagVersion
+                        echo 'buildVersion : ' + buildVersion
+                        echo 'imageVersion : ' + imageVersion
                         echo 'mainModule : ' + artifactName
 
 						if(BUILD_TYPE_JAVA.equals(BUILD_TYPE)) {
-                            prepareJava(buildDir, appName, artifactName, tagVersion)
+                            prepareJava(buildDir, appName, artifactName, buildVersion)
 						} else if(BUILD_TYPE_KOTLIN.equals(BUILD_TYPE)) {
-                            prepareKotlin(env.ENV_DEV, buildDir, appName, artifactName, tagVersion)
+                            prepareKotlin(env.ENV_DEV, buildDir, appName, artifactName, buildVersion)
 						} else if(BUILD_TYPE_ANGULAR.equals(BUILD_TYPE)) {
 							prepareAngular(buildDir)
 						} else if(BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
-							prepareNodejs(env.ENV_DEV, buildDir, artifactName, tagVersion)
+							prepareNodejs(env.ENV_DEV, buildDir, artifactName, buildVersion)
 						}
 						
 						if(params.API_VERSION.trim() != ''){
@@ -224,8 +226,8 @@ pipeline {
 						if(DEPLOYMENT_TYPE_INSTANCE.equals(DEPLOYMENT_TYPE)) {
 	                        def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
 	                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
-	                        buildAndTagDockerImage(appName, tagVersion, ecrURL, buildDir, appDirectory)
-	                        sh "docker push ${ecrURL}/${appName}:${tagVersion}"
+	                        buildAndTagDockerImage(appName, imageVersion, ecrURL, buildDir, appDirectory)
+	                        sh "docker push ${ecrURL}/${appName}:${imageVersion}"
 						} else if(DEPLOYMENT_TYPE_LAMBDA.equals(DEPLOYMENT_TYPE)) {
 							// do nothing
 						}
