@@ -161,7 +161,7 @@ pipeline {
                 }
                 script {
                 	String appName = params.APPLICATION_NAME
-                	if(params.API_VERSION.trim() != ''){
+                	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
 		            	appName = appName + '-' + params.API_VERSION 
 		            }
                 
@@ -219,7 +219,7 @@ pipeline {
 							prepareNodejs(env.ENV_DEV, buildDir, artifactName, buildVersion)
 						}
 						
-						if(params.API_VERSION.trim() != ''){
+						if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
 			            	appName = appName + '-' + params.API_VERSION 
 			            }
 						
@@ -686,7 +686,7 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
 	            releaseTag = releaseTag.replaceAll('-SNAPSHOT', '')
             }
             
-            if(params.API_VERSION.trim() != ''){
+            if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
             	imageName = imageName + '-' + params.API_VERSION 
             }
             
@@ -798,7 +798,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${awsEnv}"]
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
 
-	if(params.API_VERSION.trim() != ''){
+	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
     	appName = appName + '-' + params.API_VERSION 
     }
 
@@ -934,7 +934,7 @@ def runRobotTest(currEnv, appName, tagName) {
 def getECRImageTags(String _env, String repoName, String registryId, String awsRegion) {
 	assumeRole(getRole(_env))
 	
-	if(params.API_VERSION.trim() != ''){
+	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
     	repoName = repoName + '-' + params.API_VERSION 
     }
 	
