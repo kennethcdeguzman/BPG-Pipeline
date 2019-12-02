@@ -90,14 +90,14 @@ pipeline {
 
         DEPLOYMENT_PROPERTIES_KEY_FUNCTION_NAME = 'functionName' //Only applicable for BUILD_TYPE = "lambda"
         DEPLOYMENT_PROPERTIES_KEY_HANDLER = 'handler' //Only applicable for BUILD_TYPE = "lambda"
-		
+
 		BUILD_TYPE = null
         BUILD_TYPE_JAVA = "java"
         BUILD_TYPE_KOTLIN = "kotlin"
         BUILD_TYPE_ANGULAR = "angular"
         BUILD_TYPE_NODEJS = "node.js"
         DEFAULT_BUILD_TYPE = "${BUILD_TYPE_JAVA}"
-        
+
 		DEPLOYMENT_TYPE = null
         DEPLOYMENT_TYPE_INSTANCE = "instance"
         DEPLOYMENT_TYPE_LAMBDA = "lambda"
@@ -107,7 +107,7 @@ pipeline {
         PROJECT_PROPERTIES_FILE_GRADLE = "gradle.properties"
         //PROJECT_PROPERTIES_FILE_OTHERS = "project.properties"
         DEFAULT_PROJECT_PROPERTIES_FILE = "${PROJECT_PROPERTIES_FILE_GRADLE}"
-		
+
         DEFAULT_CONTAINER_CPU_SHARES = '256'
         DEFAULT_CONTAINER_MEM_LIMIT = '720'
         DEFAULT_CONTAINER_MEM_RESERVATION = '512'
@@ -117,10 +117,10 @@ pipeline {
         DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
         DEFAULT_JVM_START_UP_ARGS = ' '
         DEFAULT_PERF_TEST_DURATION = 1800
-        
+
         SNOW_URL = "https://cwtdev.service-now.com/api/now/table/change_request"
         SNOW_TOKEN = 'YXdzcmVzdDphd3NyZXN0'
-        
+
         API_VERSION = ''
     }
 
@@ -152,11 +152,11 @@ pipeline {
                 }
                 dir(params.APPLICATION_NAME) {
                 	checkout([
-                		$class: 'GitSCM', 
-                		branches: [[name: "${GIT_POINTER}"]], 
-                		doGenerateSubmoduleConfigurations: false, 
-                		extensions: [[$class: 'LocalBranch', localBranch: "**"]], 
-                		submoduleCfg: [], 
+                		$class: 'GitSCM',
+                		branches: [[name: "${GIT_POINTER}"]],
+                		doGenerateSubmoduleConfigurations: false,
+                		extensions: [[$class: 'LocalBranch', localBranch: "**"]],
+                		submoduleCfg: [],
                 		userRemoteConfigs: [[
                             credentialsId: "${GIT_CREDENTIALSID}",
                             url: "${CWT_GIT_URL}${APPLICATION_NAME}.git"
@@ -166,15 +166,15 @@ pipeline {
                 script {
                 	String appName = params.APPLICATION_NAME
                 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
-		            	appName = appName + '-' + params.API_VERSION 
+		            	appName = appName + '-' + params.API_VERSION
 		            }
-                
+
                 	DEPLOYMENT_PROPERTIES = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
 					BUILD_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_BUILD_TYPE}"] ?: DEFAULT_BUILD_TYPE
-					
+
 					DEPLOYMENT_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_DEPLOYMENT_TYPE}"] ?: DEFAULT_DEPLOYMENT_TYPE
 					GRADLE_PROPERTIES_FILE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_PROJECT_PROPERTIES_FILE}"] ?: DEFAULT_PROJECT_PROPERTIES_FILE
-					
+
                     GRADLE_PROPERTIES = loadProperties('.', GRADLE_PROPERTIES_FILE)
                 }
             }
@@ -200,9 +200,9 @@ pipeline {
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR]?:"./"
                         String appDirectory = getArtifactBuildDir('build/libs')
                         String buildVersion = getBuildVersion()
-                        String imageVersion = getImageVersion(params.GIT_POINTER) 
+                        String imageVersion = getImageVersion(params.GIT_POINTER)
                         String artifactName = getArtifactName(appName)
-						
+
 						if(BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
 						    tagVersion = getPackageJsonVersion(workspace + "/" + params.APPLICATION_NAME + "/" + artifactName + "/package.json")
 						}
@@ -222,11 +222,11 @@ pipeline {
 						} else if(BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
 							prepareNodejs(env.ENV_DEV, buildDir, artifactName, buildVersion)
 						}
-						
+
 						if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
-			            	appName = appName + '-' + params.API_VERSION 
+			            	appName = appName + '-' + params.API_VERSION
 			            }
-						
+
 						if(DEPLOYMENT_TYPE_INSTANCE.equals(DEPLOYMENT_TYPE)) {
 	                        def ecrURL = "${env.DEV_REGISTRY_ID}.${ECR_HOST}"
 	                        sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
@@ -257,13 +257,13 @@ pipeline {
 					        String appName = params.APPLICATION_NAME
 					        String artifactName = getArtifactName(appName)
 						    String packageVersion = artifactName + "-"
-						    
+
 							if(BUILD_TYPE_JAVA.equals(BUILD_TYPE)) {
 								error "Build Type Java is currently not supported for lambda deployment"
 							} else if(BUILD_TYPE_KOTLIN.equals(BUILD_TYPE)) {
 						        String gitPointer = GIT_POINTER.replaceAll("/", "\\-")
 						        packageVersion += "_${gitPointer}_" + GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
-						        packageVersion += "." + extension  
+						        packageVersion += "." + extension
 							} else if(BUILD_TYPE_ANGULAR.equals(BUILD_TYPE) || BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
 								packageVersion += getPackageJsonVersion(env.WORKSPACE + "/" + appName + "/" + artifactName + "/package.json")
 								packageVersion += "." + extension
@@ -278,7 +278,7 @@ pipeline {
         stage('Stash Robot Scripts') {
             when {
                 expression {
-                    return (params.RUN_REGRESSION || params.DEPLOY_TO_TEST || params.DEPLOY_TO_STAGING) && 
+                    return (params.RUN_REGRESSION || params.DEPLOY_TO_TEST || params.DEPLOY_TO_STAGING) &&
                     (BUILD_TYPE_JAVA.equals(BUILD_TYPE))
                 }
             }
@@ -354,7 +354,7 @@ pipeline {
             agent { label "regression" }
             when {
                 expression {
-                    return params.DEPLOY_TO_TEST && 
+                    return params.DEPLOY_TO_TEST &&
                     (BUILD_TYPE_JAVA.equals(BUILD_TYPE))
                 }
             }
@@ -431,7 +431,7 @@ pipeline {
             agent { label "regression" }
             when {
                 expression {
-                    return params.DEPLOY_TO_STAGING && 
+                    return params.DEPLOY_TO_STAGING &&
                     (BUILD_TYPE_JAVA.equals(BUILD_TYPE))
                 }
             }
@@ -512,7 +512,7 @@ def prepareJava(buildDir, appName, artifactName, tagVersion) {
         sh "echo 'No custom fluent.conf found.'"
         sh 'cat ' + env.WORKSPACE + '/application-build/fluent.conf | sed "s|\\$match_pattern|' + appName + '|g;" > ' + buildDir + '/fluent.conf'
     }
-						
+
     sh 'cp ' + env.WORKSPACE + '/application-build/entrypoint_v2.sh ' + buildDir + '/'
     sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring.xml'
     sh 'cat ' + env.WORKSPACE + '/application-build/logback-spring-masked.xml | sed "s|\\$logfile|' + appName + '|g;" > ' + buildDir + '/logback-spring-masked.xml'
@@ -529,8 +529,10 @@ def prepareJava(buildDir, appName, artifactName, tagVersion) {
         } else {
         	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
         }
-        
-        sh "sed -i \"s/^git.branch=origin\\/.*/git.branch=origin\\/${params.GIT_POINTER}/g\" \"build/resources/main/git.properties\""
+
+        if(fileExists('build/resources/main/git.properties')) {
+          sh "sed -i \"s/^git.branch=origin\\/.*/git.branch=origin\\/${params.GIT_POINTER}/g\" \"build/resources/main/git.properties\""
+        }
     }
 }
 
@@ -548,7 +550,7 @@ def prepareKotlin(_env, buildDir, appName, artifactName, tagVersion) {
 		def distDir = "build/distributions"
         def fileName = "${artifactName}-${tagVersion}.zip"
         def projectVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
-        
+
         sh "cp ${distDir}/${artifactName}-${projectVersion}.zip ${distDir}/${fileName}"
 
         sh "aws --region ${AWS_REGION} s3 cp ${distDir}/${fileName} s3://${_env}-bpg-lambda-artifacts/${env.APPLICATION_NAME}/${fileName}"
@@ -559,14 +561,14 @@ def prepareKotlin(_env, buildDir, appName, artifactName, tagVersion) {
 def prepareAngular(buildDir) {
 	def port = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
 	def contextPath = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"]
-	
+
 	dir(buildDir) {
 		sh 'cat ' + env.WORKSPACE + '/application-build/docker_files/angular/nginx.conf | ' +
 	                'sed "s|\\$context_root|' + contextPath + '|g;' +
-	                's|\\$port|' + port + '|g" > nginx.conf' 
-	
+	                's|\\$port|' + port + '|g" > nginx.conf'
+
 		sh 'cat ' + env.WORKSPACE + '/application-build/docker_files/angular/Dockerfile | sed "s|\\$context_root|' + contextPath + '|g;" > Dockerfile'
-		
+
 		sh 'cat ' + env.WORKSPACE + '/application-build/docker_files/angular/entrypoint.sh  > entrypoint.sh'
 	}
 }
@@ -576,9 +578,9 @@ def prepareNodejs(_env, buildDir, artifactName, version) {
 	dir(buildDir) {
 		sh 'npm install'
 		def realArtifactName = artifactName.substring(artifactName.lastIndexOf('/') + 1, artifactName.length())
-		def fileName = "${realArtifactName}-${version}.zip" 
+		def fileName = "${realArtifactName}-${version}.zip"
 		sh "zip -r '${fileName}' *"
-		
+
 		sh "aws --region ${AWS_REGION} s3 cp ./${fileName} s3://${_env}-bpg-lambda-artifacts/${env.APPLICATION_NAME}/${fileName}"
 	}
 }
@@ -619,7 +621,7 @@ def promoteLambdaArtifact(fromEnv, toEnv, artifactName) {
 	assumeRole(getRole(fromEnv))
 	def realArtifactName = artifactName.substring(artifactName.lastIndexOf('/') + 1, artifactName.length())
 	sh "aws --region ${AWS_REGION} s3 cp s3://${fromEnv}-bpg-lambda-artifacts/${env.APPLICATION_NAME}/${realArtifactName} ./${realArtifactName}"
-	
+
 	/* TODO
     assumeRole(getRole(toEnv))
     if(ENV_STAGING.equals(toEnv) || ENV_PROD.equals(toEnv)) {
@@ -651,13 +653,13 @@ def deployLambdaFunction(_env, packageVersion) {
 	String runtime = getRuntime(BUILD_TYPE)
     String appName = params.APPLICATION_NAME
     String environmentVariables = GRADLE_PROPERTIES[GRADLE_PROPERTIES_KEY_ENVIRONMENT_VARIABLES + "." + _env]?:"{}"
-    
+
     echo "\n>>Step:update-function-code"
 	if(!ENV_PROD.equalsIgnoreCase(_env)) {
 		functionName = _env + "-" + functionName
 		s3Bucket = _env + "-" + s3Bucket
 	}
-	
+
 	def realPackageVersion = packageVersion.substring(packageVersion.lastIndexOf('/') + 1, packageVersion.length())
 
     sh "aws lambda update-function-code --function-name ${functionName} --s3-bucket '${s3Bucket}' --s3-key '${appName}/${realPackageVersion}' --region ${AWS_REGION}"
@@ -691,11 +693,11 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
             if(ENV_PROD.equals(toEnv)) {
 	            releaseTag = releaseTag.replaceAll('-SNAPSHOT', '')
             }
-            
+
             if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
-            	imageName = imageName + '-' + params.API_VERSION 
+            	imageName = imageName + '-' + params.API_VERSION
             }
-            
+
             println(releaseTag)
 
             assumeRole(getRole(fromEnv))
@@ -706,8 +708,8 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
             sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
             /* TODO
             if(ENV_STAGING.equals(toEnv) || ENV_PROD.equals(toEnv)) {
-            	def registryId = getRegistryId(toEnv) 
-            	
+            	def registryId = getRegistryId(toEnv)
+
 	            sh 'eval $(aws ecr get-login --no-include-email --region ' + env.AWS_REGION + ' | sed \'s|https://||\')'
 	            boolean ecrImageExist = isECRImageTagExist(env.AWS_REGION, registryId, repository, releaseTag)
 	            println('ecrImageExist: ' + ecrImageExist)
@@ -727,13 +729,13 @@ def promoteECRImage(fromEnv, toEnv, ecrTag) {
 def getRegistryId(_env) {
 	String registryId = ""
 	if(ENV_DEV.equals(_env)) {
-	    registryId = env.DEV_REGISTRY_ID 
+	    registryId = env.DEV_REGISTRY_ID
 	} else if(ENV_TEST.equals(_env)) {
-	    registryId = env.TEST_REGISTRY_ID 
+	    registryId = env.TEST_REGISTRY_ID
 	} else if(ENV_STAGING.equals(_env)) {
-	    registryId = env.STAGING_REGISTRY_ID 
+	    registryId = env.STAGING_REGISTRY_ID
 	} else if(ENV_PROD.equals(_env)) {
-	    registryId = env.PROD_REGISTRY_ID 
+	    registryId = env.PROD_REGISTRY_ID
 	}
 	return registryId;
 }
@@ -749,11 +751,11 @@ def getRole(_env) {
 	if(ENV_DEV.equals(_env)) {
 	    role = null
 	} else if(ENV_TEST.equals(_env)) {
-	    role = null 
+	    role = null
 	} else if(ENV_STAGING.equals(_env)) {
-	    role = env.AWS_STAGING_ROLE 
+	    role = env.AWS_STAGING_ROLE
 	} else if(ENV_PROD.equals(_env)) {
-	    role = env.AWS_PROD_ROLE 
+	    role = env.AWS_PROD_ROLE
 	}
 	return role
 }
@@ -787,13 +789,13 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
         awsEnv = 'prod'
         tagVersion = tagVersion.replaceAll('-SNAPSHOT', '')
     }
-    
+
     def infrastructureProps = loadProperties(workspace + '/application-build/', env.INFRASTRUCTURE_PROPERTIES_FILE)
     println 'infraProp :'+ infrastructureProps
     def jaegerCollectorHosts = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR}.${awsEnv}"]
     def fluentdPrimaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR}.${currEnv}"]
     def fluentdPrimaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR}.${currEnv}"]
-    def fluentdSecondaryHost = 
+    def fluentdSecondaryHost =
     infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR}.${currEnv}"]
     def fluentdSecondaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR}.${currEnv}"]
 
@@ -805,7 +807,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
 
 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
-    	appName = appName + '-' + params.API_VERSION 
+    	appName = appName + '-' + params.API_VERSION
     }
 
     script {
@@ -843,7 +845,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$FLUENTD_SECONDARY_HOST|' + fluentdSecondaryHost + '|g;' +
                 's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g;' +
                 's|\\$CONTEXT_PATH|' + contextPath + '|g" > ' + dockerComposeFile
-	
+
 	    String additionalVariables = GRADLE_PROPERTIES[GRADLE_PROPERTIES_KEY_ENVIRONMENT_VARIABLES + "." + currEnv]?:"{}"
 		appendEnvironmentVariables(env.WORKSPACE + "/" + env.APPLICATION_NAME + "/" + dockerComposeFile, additionalVariables)
 
@@ -859,12 +861,12 @@ def appendEnvironmentVariables(String composeFile, String additionalVariables) {
 	def jsonFile = composeFile
 	def packageFile = getFile(jsonFile)
 	def packageJSON = parseJsonText(packageFile.readToString())
-	
+
 	def variablesJson = parseJsonText(additionalVariables)
 	for (variable in variablesJson) {
 	    packageJSON.containerDefinitions[0].environment << parseJsonText("{\"name\":\"${variable.key}\", \"value\":\"${variable.value}\"}")
 	}
-	
+
 	String newJson = new JsonBuilder(packageJSON).toPrettyString()
 	packageFile.write(newJson, "UTF-8")
 }
@@ -879,7 +881,7 @@ def assumeRole(String roleARN) {
 	        env.AWS_ACCESS_KEY_ID = awsResponse.Credentials.AccessKeyId
 	        env.AWS_SESSION_TOKEN = awsResponse.Credentials.SessionToken
 	    }
-	
+
 	    sh """
 	        export AWS_SECRET_ACCESS_KEY=${env.AWS_SECRET_ACCESS_KEY}
 	        export AWS_ACCESS_KEY_ID=${env.AWS_ACCESS_KEY_ID}
@@ -892,7 +894,7 @@ def loadProperties(String path, String file) {
     def file_path = sh(returnStdout: true, script: "find " + path + " -name '" + file + "' | sed 's#^./##'").trim()
     //try {
 	    def props = readProperties file: "${file_path}"
-	
+
 	    return props
     //} catch(Exception err) {
     //	echo err
@@ -939,11 +941,11 @@ def runRobotTest(currEnv, appName, tagName) {
 
 def getECRImageTags(String _env, String repoName, String registryId, String awsRegion) {
 	assumeRole(getRole(_env))
-	
+
 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
-    	repoName = repoName + '-' + params.API_VERSION 
+    	repoName = repoName + '-' + params.API_VERSION
     }
-	
+
 	def ecrImages = ""
     def nextTokenAvailable = true
     def nextToken = ""
@@ -972,13 +974,13 @@ def getS3Files(String _env) {
     String appName = params.APPLICATION_NAME
     String artifactName = getArtifactName(appName)
 	def retVal = ""
-	
+
     //def s3Files = sh(returnStdout: true, script: "aws --region ${AWS_REGION} s3 ls s3://${_env}-bpg-lambda-artifacts/${appName}/ | gawk '{ gsub(\"${artifactName}-_\",\"\",\$4); print \$4}'").split()
     def s3Files = sh(returnStdout: true, script: "aws --region ${AWS_REGION} s3 ls s3://${_env}-bpg-lambda-artifacts/${appName}/ | gawk '{ gsub(\"${artifactName}-_\",\"${artifactName}-_\",\$4); print \$4}'").split()
     println("S3 files available: " + s3Files)
     for (int i = 0; i < s3Files.size(); i++) {
     	if(i > 0) {
-	        retVal += "\n" 
+	        retVal += "\n"
     	}
         retVal += s3Files[i]
     }
@@ -1143,7 +1145,7 @@ def getBuildVersion() {
 	def buildVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
 	if(isReleaseBuild()) {
   		buildVersion = buildVersion.replaceAll('-.*$', '')
-	} 
+	}
 	return buildVersion
 }
 
@@ -1159,11 +1161,11 @@ def performanceTest() {
 	def perfDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DIR] ? GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DIR] : testDir + "/performance-test"
 	def mailRecipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
 	def perfTestDuration = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DURATION] ? GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PERF_TEST_DURATION] : DEFAULT_PERF_TEST_DURATION
-	
+
 	def ecrUrl = getECRUrl(env.ENV_STAGING)
-	
+
 	assumeRole(getRole(env.ENV_STAGING))
-	
+
 	def PERF = load "application-build/scripts/Perf.groovy"
 	dir(params.APPLICATION_NAME) {
 		PERF.initialize(params.APPLICATION_NAME, perfDir, ecrUrl, mailRecipients, perfTestDuration)
