@@ -151,13 +151,17 @@ pipeline {
                     sh "mkdir $params.APPLICATION_NAME"
                 }
                 dir(params.APPLICATION_NAME) {
-                    checkout scm: [
-                            $class           : 'GitSCM',
-                            userRemoteConfigs: [[
-                                                        credentialsId: "${GIT_CREDENTIALSID}",
-                                                        url          : "${CWT_GIT_URL}${APPLICATION_NAME}.git"]],
-                            branches         : [[name: "${GIT_POINTER}"]]
-                    ], poll: false
+                	checkout([
+                		$class: 'GitSCM', 
+                		branches: [[name: "${GIT_POINTER}"]], 
+                		doGenerateSubmoduleConfigurations: false, 
+                		extensions: [[$class: 'LocalBranch', localBranch: "**"]], 
+                		submoduleCfg: [], 
+                		userRemoteConfigs: [[
+                            credentialsId: "${GIT_CREDENTIALSID}",
+                            url: "${CWT_GIT_URL}${APPLICATION_NAME}.git"
+                        ]],
+                	])
                 }
                 script {
                 	String appName = params.APPLICATION_NAME
@@ -525,6 +529,8 @@ def prepareJava(buildDir, appName, artifactName, tagVersion) {
         } else {
         	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
         }
+        
+        sh "sed -i \"s/^git.branch=origin\\/.*/git.branch=origin\\/${params.GIT_POINTER}/g\" \"build/resources/main/git.properties\""
     }
 }
 
