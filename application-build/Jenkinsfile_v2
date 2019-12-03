@@ -527,11 +527,7 @@ def prepareJava(buildDir, appName, artifactName, tagVersion) {
             echo "bookingModelVersion: ${BOOKING_MODEL_VERSION}"
             sh "./gradlew clean build " + getOptionalTasks() +  " --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PbookingModelVersion=${BOOKING_MODEL_VERSION}"
         } else {
-        	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion}"
-        }
-
-        if(fileExists('build/resources/main/git.properties')) {
-          sh "sed -i \"s/^git.branch=origin\\/.*/git.branch=origin\\/${params.GIT_POINTER}/g\" \"build/resources/main/git.properties\""
+        	sh "./gradlew clean build " + getOptionalTasks() +  " --info --rerun-tasks --refresh-dependencies -PprojectVersion=${tagVersion} -PgitPointer=${params.GIT_POINTER}"
         }
     }
 }
