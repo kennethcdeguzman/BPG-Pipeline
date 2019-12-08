@@ -810,7 +810,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     }
 
     script {
-        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-${infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_IS_PCI}"]}-" : ""
+        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-${deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}"]}-" : ""
         def cluster = envPrefix + 'services'
         println('cluster: ' + cluster)
 
