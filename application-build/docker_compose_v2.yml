@@ -22,9 +22,6 @@ services:
       - "zookeeper-1:$ZOOKEEPER_1"
       - "zookeeper-2:$ZOOKEEPER_2"
       - "zookeeper-3:$ZOOKEEPER_3"
-      - "kafka-1:$KAFKA_1"
-      - "kafka-2:$KAFKA_2"
-      - "kafka-3:$KAFKA_3"
     ports:
       - "$NON_SSL_PORT"
       - "$SSL_PORT"
