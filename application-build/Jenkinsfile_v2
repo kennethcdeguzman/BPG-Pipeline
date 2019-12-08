@@ -803,7 +803,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${currEnv}"]
     if(kafkaHost1 && kafkaHost2 && kafkaHost3){
         def javaStartupArgsKafkaBrokers = "--spring.cloud.stream.kafka.binder.brokers=" +  kafkaHost1 + "," + kafkaHost2 + "," + kafkaHost3
-        applicationStartUpArgs = applicationStartUpArgs + " " + javaStartupArgsKafkaBrokers
+        def javaStartupArgsKafkaSecurityProtocol = "--spring.cloud.stream.kafka.binder.configuration.security.protocol=SSL"
+        applicationStartUpArgs = applicationStartUpArgs + " " + javaStartupArgsKafkaBrokers + " " + javaStartupArgsKafkaSecurityProtocol
     }
 
 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
