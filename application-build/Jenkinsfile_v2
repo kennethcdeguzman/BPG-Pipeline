@@ -780,27 +780,25 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
     def taskMemLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
 
-    def awsEnv = 'non-prod'
     if (currEnv == 'prod') {
-        awsEnv = 'prod'
         tagVersion = tagVersion.replaceAll('-SNAPSHOT', '')
     }
 
     def infrastructureProps = loadProperties(workspace + '/application-build/', env.INFRASTRUCTURE_PROPERTIES_FILE)
     println 'infraProp :'+ infrastructureProps
-    def jaegerCollectorHosts = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR}.${awsEnv}"]
+    def jaegerCollectorHosts = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_JAEGER_COLLECTOR}.${currEnv}"]
     def fluentdPrimaryHost = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_HOST_AGGREGATOR}.${currEnv}"]
     def fluentdPrimaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_PRIMARY_PORT_AGGREGATOR}.${currEnv}"]
     def fluentdSecondaryHost =
     infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR}.${currEnv}"]
     def fluentdSecondaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR}.${currEnv}"]
 
-    def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${awsEnv}"]
-    def zookeeperHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}2.${awsEnv}"]
-    def zookeeperHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}3.${awsEnv}"]
-    def kafkaHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}1.${awsEnv}"]
-    def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${awsEnv}"]
-    def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${awsEnv}"]
+    def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${currEnv}"]
+    def zookeeperHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}2.${currEnv}"]
+    def zookeeperHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}3.${currEnv}"]
+    def kafkaHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}1.${currEnv}"]
+    def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${currEnv}"]
+    def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${currEnv}"]
 
 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
     	appName = appName + '-' + params.API_VERSION
