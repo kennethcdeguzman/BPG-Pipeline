@@ -118,6 +118,7 @@ pipeline {
         DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
         DEFAULT_JVM_START_UP_ARGS = ' '
         DEFAULT_PERF_TEST_DURATION = 1800
+        DEFAULT_VALUE_IS_PCI = 'non-pci'
 
         SNOW_URL = "https://cwtdev.service-now.com/api/now/table/change_request"
         SNOW_TOKEN = 'YXdzcmVzdDphd3NyZXN0'
@@ -810,7 +811,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     }
 
     script {
-        def isPci = deploymentProps["${env.INFRASTRUCTURE_PROPERTIES_IS_PCI}"]
+        def isPci = deploymentProps["${env.INFRASTRUCTURE_PROPERTIES_IS_PCI}"] ?: env.DEFAULT_VALUE_IS_PCI
         def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
         def cluster = envPrefix + "${isPci}-services"
         println('cluster: ' + cluster)
