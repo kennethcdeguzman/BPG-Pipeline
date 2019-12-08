@@ -799,6 +799,10 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def kafkaHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}1.${currEnv}"]
     def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${currEnv}"]
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${currEnv}"]
+    if(kafkaHost1 && kafkaHost2 && kafkaHost3){
+        def javaStartupArgsKafkaBrokers = "--spring.cloud.stream.kafka.binder.brokers=" +  kafkaHost1 + "," + kafkaHost2 + "," + kafkaHost3
+        applicationStartUpArgs = applicationStartUpArgs + " " + javaStartupArgsKafkaBrokers
+    }
 
 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
     	appName = appName + '-' + params.API_VERSION
@@ -826,9 +830,9 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
                 's|\\$ZOOKEEPER_2|' + zookeeperHost2 + '|g;' +
                 's|\\$ZOOKEEPER_3|' + zookeeperHost3 + '|g;' +
-                's|\\$KAFKA_1|' + kafkaHost1 + '|g;' +
-                's|\\$KAFKA_2|' + kafkaHost2 + '|g;' +
-                's|\\$KAFKA_3|' + kafkaHost3 + '|g;' +
+//                's|\\$KAFKA_1|' + kafkaHost1 + '|g;' +
+//                's|\\$KAFKA_2|' + kafkaHost2 + '|g;' +
+//                's|\\$KAFKA_3|' + kafkaHost3 + '|g;' +
                 's|\\$SERVICE_NAME|' + appName + '|g;' +
                 's|\\$ARTIFACT_NAME|' + artifactName + '|g;' +
                 's|\\$JAVA_START_UP_ARGS|' + applicationStartUpArgs + '|g;' +
