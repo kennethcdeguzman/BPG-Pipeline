@@ -72,6 +72,7 @@ pipeline {
 
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
         INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
+        INFRASTRUCTURE_PROPERTIES_IS_PCI = 'isPci'
         KAFKA_QA_TOOL = 'bpg-csp-kafka-qa-tool'
         COMPARATOR = 'bpg-csp-comparator-tool'
 
@@ -809,7 +810,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     }
 
     script {
-        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
+        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-${infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_IS_PCI}"]}-" : ""
         def cluster = envPrefix + 'services'
         println('cluster: ' + cluster)
 
