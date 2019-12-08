@@ -811,8 +811,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     script {
         def isPci = deploymentProps["${env.INFRASTRUCTURE_PROPERTIES_IS_PCI}"]
-        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-${isPci}-" : ""
-        def cluster = envPrefix + 'services'
+        def envPrefix = !currEnv.equals('prod') ? "${currEnv}-" : ""
+        def cluster = envPrefix + "${isPci}-services"
         println('cluster: ' + cluster)
 
         def dockerComposeFile = "${envPrefix}${appName}.json"
