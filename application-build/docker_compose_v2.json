@@ -84,18 +84,6 @@
         {
           "hostname": "zookeeper-3",
           "ipAddress": "$ZOOKEEPER_3"
-        },
-        {
-          "hostname": "kafka-1",
-          "ipAddress": "$KAFKA_1"
-        },
-        {
-          "hostname": "kafka-2",
-          "ipAddress": "$KAFKA_2"
-        },
-        {
-          "hostname": "kafka-3",
-          "ipAddress": "$KAFKA_3"
         }
       ],
       "portMappings": [
