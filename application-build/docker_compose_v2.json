@@ -73,18 +73,6 @@
       "memoryReservation": $MEM_RESERVATION,
       "memory": $MEM_LIMIT,
       "extraHosts": [
-        {
-          "hostname": "zookeeper-1",
-          "ipAddress": "$ZOOKEEPER_1"
-        },
-        {
-          "hostname": "zookeeper-2",
-          "ipAddress": "$ZOOKEEPER_2"
-        },
-        {
-          "hostname": "zookeeper-3",
-          "ipAddress": "$ZOOKEEPER_3"
-        }
       ],
       "portMappings": [
         {

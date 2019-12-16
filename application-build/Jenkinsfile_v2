@@ -72,6 +72,7 @@ pipeline {
 
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
         INFRASTRUCTURE_PROPERTIES_KEY_KAFKA = 'bpg-csp-kafka-node'
+
         INFRASTRUCTURE_PROPERTIES_IS_PCI = 'isPci'
         KAFKA_QA_TOOL = 'bpg-csp-kafka-qa-tool'
         COMPARATOR = 'bpg-csp-comparator-tool'
@@ -795,16 +796,17 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_HOST_AGGREGATOR}.${currEnv}"]
     def fluentdSecondaryPort = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_FLUENTD_SECONDARY_PORT_AGGREGATOR}.${currEnv}"]
 
-    def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${currEnv}"]
-    def zookeeperHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}2.${currEnv}"]
-    def zookeeperHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}3.${currEnv}"]
     def kafkaHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}1.${currEnv}"]
     def kafkaHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}2.${currEnv}"]
     def kafkaHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_KAFKA}3.${currEnv}"]
+    def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${currEnv}"]
+    def zookeeperHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}2.${currEnv}"]
+    def zookeeperHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}3.${currEnv}"]
     if(kafkaHost1 && kafkaHost2 && kafkaHost3){
         def javaStartupArgsKafkaBrokers = "--spring.cloud.stream.kafka.binder.brokers=" +  kafkaHost1 + "," + kafkaHost2 + "," + kafkaHost3
+        def javaStarutupArgsZookeepers = "--spring.cloud.stream.kafka.binder.zkNodes=" +  zookeeperHost1 + "," + zookeeperHost2 + "," + zookeeperHost3
         def javaStartupArgsKafkaSecurityProtocol = "--spring.cloud.stream.kafka.binder.configuration.security.protocol=SSL"
-        applicationStartUpArgs = applicationStartUpArgs + " " + javaStartupArgsKafkaBrokers + " " + javaStartupArgsKafkaSecurityProtocol
+        applicationStartUpArgs = applicationStartUpArgs + " " + javaStartupArgsKafkaBrokers + " " + javaStarutupArgsZookeepers +  " " + javaStartupArgsKafkaSecurityProtocol
     }
 
 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
@@ -831,9 +833,9 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$SSL_PORT|' + sslPort + '|g;' +
                 's|\\$MEM_LIMIT|' + memLimit + '|g;' +
 		's|\\$MEM_RESERVATION|' + memReservation + '|g;' +
-                's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
-                's|\\$ZOOKEEPER_2|' + zookeeperHost2 + '|g;' +
-                's|\\$ZOOKEEPER_3|' + zookeeperHost3 + '|g;' +
+//                's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
+//                's|\\$ZOOKEEPER_2|' + zookeeperHost2 + '|g;' +
+//                's|\\$ZOOKEEPER_3|' + zookeeperHost3 + '|g;' +
 //                's|\\$KAFKA_1|' + kafkaHost1 + '|g;' +
 //                's|\\$KAFKA_2|' + kafkaHost2 + '|g;' +
 //                's|\\$KAFKA_3|' + kafkaHost3 + '|g;' +
