@@ -893,9 +893,7 @@ def assumeRole(String roleARN) {
 	}
 }
 
-def appendKafkaAndZookeeperStartupArgs (boolean isKafkaApp, String applicationStartUpArgs, String kafkaHost1, String kafkaHost2, String kafkaHost3,
-                                        String zookeeperHost1, String zookeeperHost2, String zookeeperHost3)
-{
+def appendKafkaAndZookeeperStartupArgs(boolean isKafkaApp, String applicationStartUpArgs, String kafkaHost1, String kafkaHost2, String kafkaHost3, String zookeeperHost1, String zookeeperHost2, String zookeeperHost3) {
     if (!isKafkaApp) return applicationStartUpArgs
     def javaStartupArgsKafkaBrokers = "--spring.cloud.stream.kafka.binder.brokers=" +  kafkaHost1 + "," + kafkaHost2 + "," + kafkaHost3
     def javaStarutupArgsZookeepers = "--spring.cloud.stream.kafka.binder.zkNodes=" +  zookeeperHost1 + "," + zookeeperHost2 + "," + zookeeperHost3
