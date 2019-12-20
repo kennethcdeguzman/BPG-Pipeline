@@ -19,9 +19,6 @@ services:
     mem_limit: $MEM_LIMIT
     mem_reservation: $MEM_RESERVATION
     extra_hosts:
-      - "zookeeper-1:$ZOOKEEPER_1"
-      - "zookeeper-2:$ZOOKEEPER_2"
-      - "zookeeper-3:$ZOOKEEPER_3"
     ports:
       - "$NON_SSL_PORT"
       - "$SSL_PORT"
