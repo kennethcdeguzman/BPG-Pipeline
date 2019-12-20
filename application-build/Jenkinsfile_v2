@@ -895,7 +895,7 @@ def assumeRole(String roleARN) {
 
 def appendKafkaAndZookeeperStartupArgs(isKafkaApp, applicationStartUpArgs, kafkaHost1, kafkaHost2, kafkaHost3, zookeeperHost1, zookeeperHost2, zookeeperHost3) {
     echo "isKafkaApp ${isKafkaApp}"
-    if (!isKafkaApp) {
+    if (isKafkaApp == false) {
         echo "returned!"
         return applicationStartUpArgs
     }
