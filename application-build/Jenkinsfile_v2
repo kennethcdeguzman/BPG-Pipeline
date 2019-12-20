@@ -894,7 +894,11 @@ def assumeRole(String roleARN) {
 }
 
 def appendKafkaAndZookeeperStartupArgs(isKafkaApp, applicationStartUpArgs, kafkaHost1, kafkaHost2, kafkaHost3, zookeeperHost1, zookeeperHost2, zookeeperHost3) {
-    if (!isKafkaApp) return applicationStartUpArgs
+    echo "isKafkaApp ${isKafkaApp}"
+    if (!isKafkaApp) {
+        echo "returned!"
+        return applicationStartUpArgs
+    }
     def javaStartupArgsKafkaBrokers = "--spring.cloud.stream.kafka.binder.brokers=" +  kafkaHost1 + "," + kafkaHost2 + "," + kafkaHost3
     def javaStarutupArgsZookeepers = "--spring.cloud.stream.kafka.binder.zkNodes=" +  zookeeperHost1 + "," + zookeeperHost2 + "," + zookeeperHost3
     def javaStartupArgsKafkaSecurityProtocol = "--spring.cloud.stream.kafka.binder.configuration.security.protocol=SSL"
