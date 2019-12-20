@@ -68,6 +68,7 @@ pipeline {
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES = 'container.cpuShares'
         DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT = 'task.count'
         DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS = 'applicationStartUpArgs'
+        DEPLOYMENT_PROPERTIES_IS_KAFKA_APP = 'isKafkaApp'
         DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS = 'jvmStartUpArgs'
 
         INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER = 'bpg-csp-zookeeper-node'
@@ -116,6 +117,7 @@ pipeline {
         DEFAULT_TASK_MEM_LIMIT_VALUE = '720'
         DEFAULT_TASK_CPU_LIMIT_VALUE = '256'
         DEFAULT_APP_START_UP_ARGS = ' '
+        DEFAULT_IS_KAFKA_APP = false
         DEFAULT_FLUENTD_CONFIG = "fluentd.conf"
         DEFAULT_JVM_START_UP_ARGS = ' '
         DEFAULT_PERF_TEST_DURATION = 1800
@@ -779,6 +781,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
     println 'memReservation value = ' + memReservation
     def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
+    def isKafkaApp = deploymentProps["${env.DEPLOYMENT_PROPERTIES_IS_KAFKA_APP}.${currEnv}"] ?: env.DEFAULT_IS_KAFKA_APP
     def jvmStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_JVM_START_UP_ARGS
     def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
     def taskMemLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
@@ -802,12 +805,8 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def zookeeperHost1 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}1.${currEnv}"]
     def zookeeperHost2 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}2.${currEnv}"]
     def zookeeperHost3 = infrastructureProps["${env.INFRASTRUCTURE_PROPERTIES_KEY_ZOOKEEPER}3.${currEnv}"]
-    if(kafkaHost1 && kafkaHost2 && kafkaHost3){
-        def javaStartupArgsKafkaBrokers = "--spring.cloud.stream.kafka.binder.brokers=" +  kafkaHost1 + "," + kafkaHost2 + "," + kafkaHost3
-        def javaStarutupArgsZookeepers = "--spring.cloud.stream.kafka.binder.zkNodes=" +  zookeeperHost1 + "," + zookeeperHost2 + "," + zookeeperHost3
-        def javaStartupArgsKafkaSecurityProtocol = "--spring.cloud.stream.kafka.binder.configuration.security.protocol=SSL"
-        applicationStartUpArgs = applicationStartUpArgs + " " + javaStartupArgsKafkaBrokers + " " + javaStarutupArgsZookeepers +  " " + javaStartupArgsKafkaSecurityProtocol
-    }
+
+    applicationStartUpArgs = appendKafkaAndZookeeperStartupArgs(isKafkaApp, applicationStartUpArgs, kafkaHost1, kafkaHost2, kafkaHost3, zookeeperHost1, zookeeperHost2, zookeeperHost3)
 
 	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
     	appName = appName + '-' + params.API_VERSION
@@ -1143,6 +1142,16 @@ def createProductionChangeTicket(def version){
     def response = convertToJSON(rawResponse);
     println('SNOW TICKET NUMBER ' + response?.result?.number)
 
+}
+
+def appendKafkaAndZookeeperStartupArgs (boolean isKafkaApp, String applicationStartUpArgs, String kafkaHost1, String kafkaHost2, String kafkaHost3,
+                                        String zookeeperHost1, String zookeeperHost2, String zookeeperHost3) {
+    if (!isKafkaApp) return applicationStartUpArgs
+    def javaStartupArgsKafkaBrokers = "--spring.cloud.stream.kafka.binder.brokers=" +  kafkaHost1 + "," + kafkaHost2 + "," + kafkaHost3
+    def javaStarutupArgsZookeepers = "--spring.cloud.stream.kafka.binder.zkNodes=" +  zookeeperHost1 + "," + zookeeperHost2 + "," + zookeeperHost3
+    def javaStartupArgsKafkaSecurityProtocol = "--spring.cloud.stream.kafka.binder.configuration.security.protocol=SSL"
+    applicationStartUpArgs = applicationStartUpArgs + " " + javaStartupArgsKafkaBrokers + " " + javaStarutupArgsZookeepers +  " " + javaStartupArgsKafkaSecurityProtocol
+    return applicationStartUpArgs
 }
 
 def getBuildVersion() {
