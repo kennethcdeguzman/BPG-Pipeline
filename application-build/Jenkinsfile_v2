@@ -781,7 +781,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
     println 'memReservation value = ' + memReservation
     def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
-    def isKafkaApp = deploymentProps["${env.DEPLOYMENT_PROPERTIES_IS_KAFKA_APP}.${currEnv}"] ?: env.DEFAULT_IS_KAFKA_APP
+    def isKafkaApp = deploymentProps["${env.DEPLOYMENT_PROPERTIES_IS_KAFKA_APP}"] ?: env.DEFAULT_IS_KAFKA_APP
     def jvmStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_JVM_START_UP_ARGS
     def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
     def taskMemLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
