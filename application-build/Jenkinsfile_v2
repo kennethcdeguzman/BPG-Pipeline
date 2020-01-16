@@ -302,7 +302,11 @@ pipeline {
                                 currentBuild.result = 'FAILURE'
                                 throw error("Missing/wrong Regression test directory: ${testDir}")
                             }
-                        } else {
+                        }
+                        else if(params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)){
+                            echo "Testcases not available in : " + params.APPLICATION_NAME
+                        }
+                        else {
                             currentBuild.result = 'FAILURE'
                             throw error("Unable to find 'robotTestDir' or 'regressionTestDir' in gradle.properties")
                         }
@@ -925,31 +929,35 @@ def runRobotTest(currEnv, appName, tagName) {
     def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
     def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
 
-    script {
-        unstash "robot-scripts"
+    if(!params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
+        script {
+            unstash "robot-scripts"
 
-        def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
-        def emailBody = ''
-        try {
-            sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' --exclude not-readyORout-of-scope ./'
-        } catch (Exception error) {
-            emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
-            if (currentBuild.result == 'UNSTABLE')
-                currentBuild.result = 'SUCCESS'
-            error
-        } finally {
-            step([$class           : 'RobotPublisher',
-                  passThreshold    : 100,
-                  unstableThreshold: 100,
-                  logFileName      : 'log.html',
-                  outputPath       : '',
-                  outputFileName   : 'output.xml',
-                  reportFileName   : 'report.html',
-                  otherFiles       : ''])
+            def emailSubject = appName + ' - ' + tagName + ' (' + currEnv + ') ' + Instant.now()
+            def emailBody = ''
+            try {
+                sh '${ROBOT_BIN} -v passkey:' + passKey + ' -v salt:' + salt + ' -v timeout:10 -v env:' + currEnv + ' --include ' + tagName + ' --exclude not-readyORout-of-scope ./'
+            } catch (Exception error) {
+                emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
+                if (currentBuild.result == 'UNSTABLE')
+                    currentBuild.result = 'SUCCESS'
+                error
+            } finally {
+                step([$class           : 'RobotPublisher',
+                      passThreshold    : 100,
+                      unstableThreshold: 100,
+                      logFileName      : 'log.html',
+                      outputPath       : '',
+                      outputFileName   : 'output.xml',
+                      reportFileName   : 'report.html',
+                      otherFiles       : ''])
 
-            emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
-            emailext(to: mailReceipients, subject: emailSubject, body: emailBody)
+                emailBody = emailBody + '${SCRIPT, template="robot-email-template-custom.groovy"} <br/><br/> '
+                emailext(to: mailReceipients, subject: emailSubject, body: emailBody)
+            }
         }
+    }   else {
+        println('Testcases not available in : ' + appName)
     }
 }
 
