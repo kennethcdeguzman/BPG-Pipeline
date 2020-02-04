@@ -256,7 +256,7 @@ pipeline {
                     script {
                         echo 'Dev deploy'
 					    if(DEPLOYMENT_TYPE_INSTANCE.equals(DEPLOYMENT_TYPE)) {
-					        deployECRImage(env.WORKSPACE, env.ENV_DEV, env.DEV_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT)
+					//        deployECRImage(env.WORKSPACE, env.ENV_DEV, env.DEV_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT)
 					    } else if(DEPLOYMENT_TYPE_LAMBDA.equals(DEPLOYMENT_TYPE)) {
 							String extension = "zip"
 					        String appName = params.APPLICATION_NAME
@@ -326,7 +326,7 @@ pipeline {
             steps {
                 echo 'Running Regression Test'
                 dir(params.APPLICATION_NAME) {
-                    runRobotTest(env.ENV_DEV, APPLICATION_NAME, env.REGRESSION_SCRIPT_VALUE)
+                 //   runRobotTest(env.ENV_DEV, APPLICATION_NAME, env.REGRESSION_SCRIPT_VALUE)
                 }
             }
         }
@@ -345,7 +345,7 @@ pipeline {
 	                        def ecrImageTags = getECRImageTags(env.ENV_DEV, params.APPLICATION_NAME, env.DEV_REGISTRY_ID, env.AWS_REGION)
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
 	                        promoteECRImage(env.ENV_DEV, env.ENV_TEST, userDeploymentVersionChoice)
-	                        deployECRImage(env.WORKSPACE, env.ENV_TEST, env.TEST_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
+	                     //   deployECRImage(env.WORKSPACE, env.ENV_TEST, env.TEST_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
 					    } else if(DEPLOYMENT_TYPE_LAMBDA.equals(DEPLOYMENT_TYPE)) {
 	                        def s3Files = getS3Files(env.ENV_DEV)
@@ -370,11 +370,11 @@ pipeline {
             steps {
                 dir(params.APPLICATION_NAME) {
                     echo 'Running Sanity Test'
-                    runRobotTest(env.ENV_TEST, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
+            //        runRobotTest(env.ENV_TEST, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
                 }
             }
         }
-        /*
+        
         stage('Git Tag') {
             when {
                 expression {
@@ -400,7 +400,7 @@ pipeline {
                 }
             }
         }
-		*/
+	
         stage('STAGING:Deploy') {
             when {
                 expression {
@@ -418,7 +418,7 @@ pipeline {
 	                        def ecrImageTags = getECRImageTags(env.ENV_TEST, params.APPLICATION_NAME, env.TEST_REGISTRY_ID, env.AWS_REGION)
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
                             //TODO: Should be removed after testing, Change ticket creation
-                            createProductionChangeTicket(userDeploymentVersionChoice)
+                          //  createProductionChangeTicket(userDeploymentVersionChoice)
 	                        promoteECRImage(env.ENV_TEST, env.ENV_STAGING, userDeploymentVersionChoice)
 	                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.STAGING_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
