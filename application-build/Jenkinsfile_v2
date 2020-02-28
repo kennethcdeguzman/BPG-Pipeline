@@ -326,7 +326,7 @@ pipeline {
             steps {
                 echo 'Running Regression Test'
                 dir(params.APPLICATION_NAME) {
-                 //   runRobotTest(env.ENV_DEV, APPLICATION_NAME, env.REGRESSION_SCRIPT_VALUE)
+                    runRobotTest(env.ENV_DEV, APPLICATION_NAME, env.REGRESSION_SCRIPT_VALUE)
                 }
             }
         }
@@ -370,7 +370,7 @@ pipeline {
             steps {
                 dir(params.APPLICATION_NAME) {
                     echo 'Running Sanity Test'
-            //        runRobotTest(env.ENV_TEST, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
+                    runRobotTest(env.ENV_TEST, APPLICATION_NAME, env.SANITY_SCRIPT_VALUE)
                 }
             }
         }
