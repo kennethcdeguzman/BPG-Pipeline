@@ -374,7 +374,7 @@ pipeline {
                 }
             }
         }
-        /*
+        
         stage('Git Tag') {
             when {
                 expression {
@@ -391,7 +391,7 @@ pipeline {
                             echo "USER_DEPLOYMENT_VERSION_CHOICE: ${USER_DEPLOYMENT_VERSION_CHOICE}"
 
                             def userDeploymentVersionChoice = "${USER_DEPLOYMENT_VERSION_CHOICE}"
-                            def releaseVersion = userDeploymentVersionChoice.replaceAll('-.*$', '')
+                            def releaseVersion = userDeploymentVersionChoice.replaceAll('-SNAPSHOT$', '')
 
                             sh("git tag ${releaseVersion} -f")
                             sh("git push https://${GIT_USERNAME}:${GIT_PASSWORD}@${env.GIT_REMOTE_HOST}/${env.GIT_REMOTE_CWT}/${params.APPLICATION_NAME} --tags")
@@ -400,7 +400,7 @@ pipeline {
                 }
             }
         }
-		*/
+	
         stage('STAGING:Deploy') {
             when {
                 expression {
@@ -418,7 +418,7 @@ pipeline {
 	                        def ecrImageTags = getECRImageTags(env.ENV_TEST, params.APPLICATION_NAME, env.TEST_REGISTRY_ID, env.AWS_REGION)
 	                        def userDeploymentVersionChoice = getUserDeploymentVersionInput(ecrImageTags)
                             //TODO: Should be removed after testing, Change ticket creation
-                            createProductionChangeTicket(userDeploymentVersionChoice)
+                          //  createProductionChangeTicket(userDeploymentVersionChoice)
 	                        promoteECRImage(env.ENV_TEST, env.ENV_STAGING, userDeploymentVersionChoice)
 	                        deployECRImage(env.WORKSPACE, env.ENV_STAGING, env.STAGING_REGISTRY_ID, env.ECR_HOST, env.AWS_REGION, params.GIT_POINTER, params.ECS_TIMEOUT, userDeploymentVersionChoice)
 	                        USER_DEPLOYMENT_VERSION_CHOICE = userDeploymentVersionChoice
