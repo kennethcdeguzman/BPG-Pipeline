@@ -5,7 +5,7 @@ sonarqube {
   properties {
     property "sonar.projectName", "${ProjectName}"
     property "sonar.projectKey", "${ProjectName}"
-    property "sonar.host.url", "http://172.16.4.192:9000"
+    property "sonar.host.url", "https://sonarqube.cicd-bpg.mycwt.com"
     property "sonar.scm.disabled", "true"
     property "sonar.java.coveragePlugin", 'jacoco'
     property "sonar.jacoco.reportPaths", "${buildDir}/coverage-results/jacoco.exec"
