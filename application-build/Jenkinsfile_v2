@@ -204,8 +204,8 @@ pipeline {
                         String appName = params.APPLICATION_NAME
                         String buildDir = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR]?:"./"
                         String appDirectory = getArtifactBuildDir('build/libs')
-                        String buildVersion = getBuildVersion()
-                        String imageVersion = getImageVersion(params.GIT_POINTER)
+                        String buildVersion = getBuildVersion(ENV_DEV)
+                        String imageVersion = getImageVersion(params.GIT_POINTER, ENV_DEV)
                         String artifactName = getArtifactName(appName)
 
 						if(BUILD_TYPE_NODEJS.equals(BUILD_TYPE)) {
@@ -506,7 +506,9 @@ pipeline {
 }
 
 def isReleaseBuild() {
+
 	return params.GIT_POINTER == 'master'
+
 }
 
 def prepareJava(buildDir, appName, artifactName, tagVersion) {
@@ -768,7 +770,7 @@ def getRole(_env) {
 def deployECRImage(String workspace, String currEnv, String registryId, String ecrHostName, String awsRegion, String sourceBranch, String deploymentTimeout, userDefinedVersionDeployment = null) {
     echo 'Deploying to ' + currEnv
     def appName = params.APPLICATION_NAME
-    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : getImageVersion(sourceBranch)
+    def tagVersion = (userDefinedVersionDeployment != null) ? userDefinedVersionDeployment : getImageVersion(sourceBranch,currEnv)
     def artifactName = getArtifactName(appName)
 
     println 'workspace: ' + workspace
@@ -941,7 +943,7 @@ def runRobotTest(currEnv, appName, tagName) {
                 emailBody = "Build failed (see ${env.BUILD_URL}): ${error} <br/><br/>"
                 if (currentBuild.result == 'UNSTABLE')
                     currentBuild.result = 'SUCCESS'
-                error
+                throw error
             } finally {
                 step([$class           : 'RobotPublisher',
                       passThreshold    : 100,
@@ -1163,17 +1165,17 @@ def createProductionChangeTicket(def version){
 
 }
 
-def getBuildVersion() {
+def getBuildVersion(String currEnv) {
 	def buildVersion = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_PROJECT_VERSION].toString()
-	if(isReleaseBuild()) {
+	if(isReleaseBuild() &&(ENV_PROD.equals(currEnv) || ENV_STAGING.equals(currEnv))) {
   		buildVersion = buildVersion.replaceAll('-.*$', '')
 	}
 	return buildVersion
 }
 
-def getImageVersion(String sourceBranch) {
+def getImageVersion(String sourceBranch, String currEnv) {
   String gitPointer = sourceBranch.replaceAll("/", "\\-")
-  return "${gitPointer}_" + getBuildVersion()
+  return "${gitPointer}_" + getBuildVersion(currEnv)
 }
 
 def performanceTest() {
