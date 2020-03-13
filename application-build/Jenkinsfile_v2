@@ -303,7 +303,7 @@ pipeline {
                                 throw error("Missing/wrong Regression test directory: ${testDir}")
                             }
                         }
-                        else if(params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)){
+                        else if(params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL) || params.APPLICATION_NAME.equals(env.COMPARATOR)){
                             echo "Testcases not available in : " + params.APPLICATION_NAME
                         }
                         else {
@@ -931,7 +931,7 @@ def runRobotTest(currEnv, appName, tagName) {
     def salt = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_CONFIG_SALT]
     def mailReceipients = GRADLE_PROPERTIES[env.GRADLE_PROPERTIES_KEY_ROBOT_TEST_REPORT_RECEPIENTS]
 
-    if(!params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
+    if(!(params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL) || params.APPLICATION_NAME.equals(env.COMPARATOR))) {
         script {
             unstash "robot-scripts"
 
