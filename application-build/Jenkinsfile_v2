@@ -41,7 +41,7 @@ pipeline {
         DEPLOYMENT_PROPERTIES_FILE = 'deployment.properties'
         INFRASTRUCTURE_PROPERTIES_FILE = 'infrastructure.properties'
 
-		GRADLE_PROPERTIES = null //TODO rename GRADLE_PROPERTIES to PROJECT_PROPERTIES
+		    GRADLE_PROPERTIES = null //TODO rename GRADLE_PROPERTIES to PROJECT_PROPERTIES
         GRADLE_PROPERTIES_KEY_PROJECT_BUILD_DIR = 'projectBuildDirectory'
         GRADLE_PROPERTIES_KEY_PROJECT_VERSION = 'projectVersion'
         GRADLE_PROPERTIES_KEY_PROJECT_MAIN_MODULE = 'projectMainModule'
@@ -55,7 +55,7 @@ pipeline {
         GRADLE_PROPERTIES_KEY_ARTIFACT_BUILD_DIR = 'artifactBuildDirectory'
         GRADLE_PROPERTIES_KEY_ENVIRONMENT_VARIABLES = 'environmentVariables'
 
-		DEPLOYMENT_PROPERTIES = null
+		    DEPLOYMENT_PROPERTIES = null
         DEPLOYMENT_PROPERTIES_KEY_CLUSTER_NAME = 'clusterName'
         DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH = 'contextPath'
         DEPLOYMENT_PROPERTIES_KEY_CONTAINER_PORT = 'containerPort'
@@ -63,9 +63,6 @@ pipeline {
         DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP = 'targetGroup'
         DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT = 'task.memLimit'
         DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT = 'task.cpuLimit'
-        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT = 'container.memLimit'
-        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION = 'container.memReservation'
-        DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES = 'container.cpuShares'
         DEPLOYMENT_PROPERTIES_KEY_TASK_COUNT = 'task.count'
         DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS = 'applicationStartUpArgs'
         DEPLOYMENT_PROPERTIES_IS_KAFKA_APP = 'isKafkaApp'
@@ -94,14 +91,14 @@ pipeline {
         DEPLOYMENT_PROPERTIES_KEY_FUNCTION_NAME = 'functionName' //Only applicable for BUILD_TYPE = "lambda"
         DEPLOYMENT_PROPERTIES_KEY_HANDLER = 'handler' //Only applicable for BUILD_TYPE = "lambda"
 
-		BUILD_TYPE = null
+		    BUILD_TYPE = null
         BUILD_TYPE_JAVA = "java"
         BUILD_TYPE_KOTLIN = "kotlin"
         BUILD_TYPE_ANGULAR = "angular"
         BUILD_TYPE_NODEJS = "node.js"
         DEFAULT_BUILD_TYPE = "${BUILD_TYPE_JAVA}"
 
-		DEPLOYMENT_TYPE = null
+		    DEPLOYMENT_TYPE = null
         DEPLOYMENT_TYPE_INSTANCE = "instance"
         DEPLOYMENT_TYPE_LAMBDA = "lambda"
         DEFAULT_DEPLOYMENT_TYPE = "${DEPLOYMENT_TYPE_INSTANCE}"
@@ -111,9 +108,7 @@ pipeline {
         //PROJECT_PROPERTIES_FILE_OTHERS = "project.properties"
         DEFAULT_PROJECT_PROPERTIES_FILE = "${PROJECT_PROPERTIES_FILE_GRADLE}"
 
-        DEFAULT_CONTAINER_CPU_SHARES = '256'
-        DEFAULT_CONTAINER_MEM_LIMIT = '720'
-        DEFAULT_CONTAINER_MEM_RESERVATION = '512'
+        DEFAULT_MEM_RESERVATION_VALUE = '256'
         DEFAULT_TASK_MEM_LIMIT_VALUE = '720'
         DEFAULT_TASK_CPU_LIMIT_VALUE = '256'
         DEFAULT_APP_START_UP_ARGS = ' '
@@ -135,17 +130,17 @@ pipeline {
 
     parameters {
     	choice(name: 'APPLICATION_NAME', choices: ["${env.APPLICATION_NAME}"], description: 'Application name. Github Application name such as https://github.com/cwt-dev/${APPLICATION_NAME}')
-        string(name: 'BPG_PIPELINE_BRANCH', defaultValue: "${env.BPG_PIPELINE_BRANCH}", description: 'BPG pipeline branch')
-        string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
-        string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
-        string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
-        string(name: 'API_VERSION', defaultValue: "${env.API_VERSION}", description: 'API Version to deploy. Use a blank value if the service only supports a single version. Examples: a blank value or \'v2\' whichever is defined in the Terraform tf file.')
+      string(name: 'BPG_PIPELINE_BRANCH', defaultValue: "${env.BPG_PIPELINE_BRANCH}", description: 'BPG pipeline branch')
+      string(name: 'GIT_POINTER', defaultValue: "${env.GIT_POINTER}", description: 'git branch or tag to build')
+      string(name: 'ECS_TIMEOUT', defaultValue: '20', description: 'Timeout value of deployment to ECS in minutes')
+      string(name: 'DELAY_BEFORE_REGRESSION', defaultValue: '0', description: 'Delay before running regression in seconds')
+      string(name: 'API_VERSION', defaultValue: "${env.API_VERSION}", description: 'API Version to deploy. Use a blank value if the service only supports a single version. Examples: a blank value or \'v2\' whichever is defined in the Terraform tf file.')
 
-        booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
-        booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test?')
-        booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
-        booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
-        booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
+      booleanParam(name: 'DEPLOY_TO_DEV', defaultValue: true, description: 'Deploy to Dev Environment?')
+      booleanParam(name: 'RUN_REGRESSION', defaultValue: false, description: 'Run Regression Test?')
+      booleanParam(name: 'DEPLOY_TO_TEST', defaultValue: false, description: 'Deploy to Test Environment?')
+      booleanParam(name: 'DEPLOY_TO_STAGING', defaultValue: false, description: 'Deploy to Staging Environment?')
+      booleanParam(name: 'DEPLOY_TO_PROD', defaultValue: false, description: 'Deploy to Production Environment?')
     }
 
     stages {
@@ -153,7 +148,7 @@ pipeline {
             steps {
                 script {
                 	sh "rm -rf ./$params.APPLICATION_NAME"
-                    sh "mkdir $params.APPLICATION_NAME"
+                  sh "mkdir $params.APPLICATION_NAME"
                 }
                 dir(params.APPLICATION_NAME) {
                 	checkout([
@@ -175,12 +170,10 @@ pipeline {
 		            }
 
                 	DEPLOYMENT_PROPERTIES = (fileExists(workspace + '/application-build/deployment-configurations/' + appName + '/' + env.DEPLOYMENT_PROPERTIES_FILE) ? loadProperties(workspace + '/application-build/deployment-configurations/' + params.APPLICATION_NAME, env.DEPLOYMENT_PROPERTIES_FILE) : loadProperties(workspace + '/application-build/deployment-configurations/default/',  env.DEPLOYMENT_PROPERTIES_FILE))
-					BUILD_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_BUILD_TYPE}"] ?: DEFAULT_BUILD_TYPE
-
-					DEPLOYMENT_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_DEPLOYMENT_TYPE}"] ?: DEFAULT_DEPLOYMENT_TYPE
-					GRADLE_PROPERTIES_FILE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_PROJECT_PROPERTIES_FILE}"] ?: DEFAULT_PROJECT_PROPERTIES_FILE
-
-                    GRADLE_PROPERTIES = loadProperties('.', GRADLE_PROPERTIES_FILE)
+        					BUILD_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_BUILD_TYPE}"] ?: DEFAULT_BUILD_TYPE
+        					DEPLOYMENT_TYPE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_DEPLOYMENT_TYPE}"] ?: DEFAULT_DEPLOYMENT_TYPE
+        					GRADLE_PROPERTIES_FILE = DEPLOYMENT_PROPERTIES["${DEPLOYMENT_PROPERTIES_KEY_PROJECT_PROPERTIES_FILE}"] ?: DEFAULT_PROJECT_PROPERTIES_FILE
+                  GRADLE_PROPERTIES = loadProperties('.', GRADLE_PROPERTIES_FILE)
                 }
             }
         }
@@ -195,8 +188,8 @@ pipeline {
                 script {
                     if (params.APPLICATION_NAME.equals(env.KAFKA_QA_TOOL)) {
                         BOOKING_MODEL_VERSION = input(
-                                id: 'userInput', message: 'Enter Booking Model Version',
-                                parameters: [string(name: 'Booking Model', defaultValue: '1.0.0')])
+                          id: 'userInput', message: 'Enter Booking Model Version',
+                          parameters: [string(name: 'Booking Model', defaultValue: '1.0.0')])
                     }
                 }
                 dir(params.APPLICATION_NAME) {
@@ -212,11 +205,11 @@ pipeline {
 						    tagVersion = getPackageJsonVersion(workspace + "/" + params.APPLICATION_NAME + "/" + artifactName + "/package.json")
 						}
 
-                        echo 'applicationName : ' + appName
-                        echo 'buildDir : ' + buildDir
-                        echo 'buildVersion : ' + buildVersion
-                        echo 'imageVersion : ' + imageVersion
-                        echo 'mainModule : ' + artifactName
+            echo 'applicationName : ' + appName
+            echo 'buildDir : ' + buildDir
+            echo 'buildVersion : ' + buildVersion
+            echo 'imageVersion : ' + imageVersion
+            echo 'mainModule : ' + artifactName
 
 						if(BUILD_TYPE_JAVA.equals(BUILD_TYPE)) {
                             prepareJava(buildDir, appName, artifactName, buildVersion)
@@ -374,7 +367,7 @@ pipeline {
                 }
             }
         }
-        
+
         stage('Git Tag') {
             when {
                 expression {
@@ -400,7 +393,7 @@ pipeline {
                 }
             }
         }
-	
+
         stage('STAGING:Deploy') {
             when {
                 expression {
@@ -781,16 +774,12 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
     def sslPort = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_SSL_PORT}"]
     def targetGroup = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TARGET_GROUP}.${currEnv}"]
     def contextPath = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] ? deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTEXT_PATH}"] : ''
-    def cpuShares = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_CPU_SHARES}.${currEnv}"] ?: env.DEFAULT_CONTAINER_CPU_SHARES
-    def memLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_LIMIT
-    println 'memLimit value = ' + memLimit
-    def memReservation = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_CONTAINER_MEM_RESERVATION}.${currEnv}"] ?: env.DEFAULT_CONTAINER_MEM_RESERVATION
-    println 'memReservation value = ' + memReservation
     def applicationStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_APP_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_APP_START_UP_ARGS
     def isKafkaApp = deploymentProps["${env.DEPLOYMENT_PROPERTIES_IS_KAFKA_APP}"] ?: env.DEFAULT_IS_KAFKA_APP
     def jvmStartUpArgs = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_JVM_START_UP_ARGS}.${currEnv}"] ?: env.DEFAULT_JVM_START_UP_ARGS
     def taskCPULimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_CPU_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_CPU_LIMIT_VALUE
     def taskMemLimit = deploymentProps["${env.DEPLOYMENT_PROPERTIES_KEY_TASK_MEM_LIMIT}.${currEnv}"] ?: env.DEFAULT_TASK_MEM_LIMIT_VALUE
+    def memReservation = env.DEFAULT_MEM_RESERVATION_VALUE
 
     if (currEnv == 'prod') {
         tagVersion = tagVersion.replaceAll('-SNAPSHOT', '')
@@ -814,7 +803,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 
     applicationStartUpArgs = appendKafkaAndZookeeperStartupArgs(isKafkaApp, applicationStartUpArgs, kafkaHost1, kafkaHost2, kafkaHost3, zookeeperHost1, zookeeperHost2, zookeeperHost3)
 
-	if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
+    if(params.API_VERSION != null && params.API_VERSION.trim() != '' && params.API_VERSION != 'null'){
     	appName = appName + '-' + params.API_VERSION
     }
 
@@ -836,8 +825,6 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$AWS_REGION|' + awsRegion + '|g;' +
                 's|\\$NON_SSL_PORT|' + port + '|g;' +
                 's|\\$SSL_PORT|' + sslPort + '|g;' +
-                's|\\$MEM_LIMIT|' + memLimit + '|g;' +
-		's|\\$MEM_RESERVATION|' + memReservation + '|g;' +
 //                's|\\$ZOOKEEPER_1|' + zookeeperHost1 + '|g;' +
 //                's|\\$ZOOKEEPER_2|' + zookeeperHost2 + '|g;' +
 //                's|\\$ZOOKEEPER_3|' + zookeeperHost3 + '|g;' +
@@ -845,6 +832,7 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
 //                's|\\$KAFKA_2|' + kafkaHost2 + '|g;' +
 //                's|\\$KAFKA_3|' + kafkaHost3 + '|g;' +
                 's|\\$SERVICE_NAME|' + appName + '|g;' +
+                's|\\$MEM_RESERVATION|' + memReservation + '|g;' +
                 's|\\$ARTIFACT_NAME|' + artifactName + '|g;' +
                 's|\\$JAVA_START_UP_ARGS|' + applicationStartUpArgs + '|g;' +
                 's|\\$JVM_START_UP_ARGS|' + jvmStartUpArgs + '|g;' +
@@ -855,12 +843,16 @@ def deployECRImage(String workspace, String currEnv, String registryId, String e
                 's|\\$FLUENTD_SECONDARY_PORT|' + fluentdSecondaryPort + '|g;' +
                 's|\\$CONTEXT_PATH|' + contextPath + '|g" > ' + dockerComposeFile
 
-	    String additionalVariables = GRADLE_PROPERTIES[GRADLE_PROPERTIES_KEY_ENVIRONMENT_VARIABLES + "." + currEnv]?:"{}"
-		appendEnvironmentVariables(env.WORKSPACE + "/" + env.APPLICATION_NAME + "/" + dockerComposeFile, additionalVariables)
+        String additionalVariables = GRADLE_PROPERTIES[GRADLE_PROPERTIES_KEY_ENVIRONMENT_VARIABLES + "." + currEnv]?:"{}"
+		    appendEnvironmentVariables(env.WORKSPACE + "/" + env.APPLICATION_NAME + "/" + dockerComposeFile, additionalVariables)
 
         sh 'cat ' + dockerComposeFile
 
-        sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cpu '+taskCPULimit+' --memory '+taskMemLimit+' --cli-input-json file://'+dockerComposeFile
+        if(currEnv == 'dev' || currEnv == 'test') {
+          sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cli-input-json file://'+dockerComposeFile
+        } else {
+          sh '/usr/bin/aws ecs register-task-definition --region '+awsRegion+' --cpu '+taskCPULimit+' --memory '+taskMemLimit+' --cli-input-json file://'+dockerComposeFile
+        }
 
         sh '/usr/bin/aws ecs update-service --service ' + appName + ' --cluster ' + cluster + ' --region '+awsRegion+ ' --task-definition ' +envPrefix+ appName
     }

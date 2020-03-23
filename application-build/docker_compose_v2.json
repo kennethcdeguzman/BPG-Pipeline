@@ -71,7 +71,6 @@
       ],
       "image": "$REGISTRY_ID.$ECR_HOST/$SERVICE_NAME:$TAG_VERSION",
       "memoryReservation": $MEM_RESERVATION,
-      "memory": $MEM_LIMIT,
       "extraHosts": [
       ],
       "portMappings": [
